@@ -5,6 +5,7 @@ namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\UserDao;
 use DomainException;
+use HomelabLedger\Dao\MaintenanceTaskDao;
 use InvalidArgumentException;
 use PDO;
 
@@ -38,27 +39,66 @@ final class UserService extends CrudService
         return $data;
     }
 
+    public static function profile(array $row): array
+    {
+        return array_intersect_key($row, array_flip(['id', 'name', 'email', 'role', 'row_version', 'must_change_password']));
+    }
+
     protected function present(?array $row): ?array
     {
-        if ($row !== null) {
-            unset($row['password_hash'], $row['token_version']);
+        return $row === null ? null : self::profile($row);
+    }
+
+    public function assignees(): array
+    {
+        return $this->users->assignees();
+    }
+
+    public function confirm(mixed $password, ?string $newPassword = null): void
+    {
+        $actor = $this->users->getById($this->actor['id']);
+        if (!$actor || !AuthService::matches($password, $actor)) {
+            throw new DomainException('Current password is incorrect.', 422);
         }
-        return $row;
+        if ($newPassword !== null && $newPassword === $password) {
+            throw new DomainException('Choose a different password.', 422);
+        }
+    }
+
+    protected function prepare(array $data, array $current): array
+    {
+        if (!$current) {
+            // Public registration has no actor. Admin-created accounts start restricted.
+            $data['must_change_password'] = (int) ($this->actor !== null);
+            return $data;
+        }
+        if (isset($data['password_hash'])) {
+            $data['must_change_password'] = (int) ($this->actor['id'] !== $current['id']);
+        }
+        if (isset($data['password_hash']) || ($data['email'] ?? $current['email']) !== $current['email']
+            || ($data['role'] ?? $current['role']) !== $current['role']) {
+            $data['token_version'] = $current['token_version'] + 1;
+        }
+        return $data;
     }
 
     protected function beforeUpdate(int $id, array $data): void
     {
+        if (isset($data['role']) && $this->actor['id'] === $id) {
+            throw new DomainException('You cannot change your own role.', 409);
+        }
         if (($data['role'] ?? null) === 'user') {
             $this->keepAnAdmin($id);
         }
     }
 
-    public function delete(int $id): bool
+    protected function beforeDelete(int $id): void
     {
-        return $this->transaction(function () use ($id): bool {
-            $this->keepAnAdmin($id);
-            return parent::delete($id);
-        });
+        if ($id === $this->actor['id']) {
+            throw new DomainException('You cannot delete your active account.', 409);
+        }
+        $this->keepAnAdmin($id);
+        (new MaintenanceTaskDao($this->pdo))->unassignUser($id);
     }
 
     private function keepAnAdmin(int $id): void

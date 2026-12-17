@@ -18,6 +18,7 @@ final class ErrorHandler
     {
         [$status, $message] = match (true) {
             $error instanceof DomainException => [$error->getCode(), $error->getMessage()],
+            $error instanceof \InvalidArgumentException => [422, 'Check the submitted values.'],
             $error instanceof PDOException => match ($error->errorInfo[1] ?? null) {
                 1062 => [409, 'A record with the same unique fields already exists.'],
                 1217, 1451 => [409, 'Remove the related records before deleting this record.'],

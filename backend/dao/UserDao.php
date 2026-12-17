@@ -21,6 +21,19 @@ final class UserDao extends BaseDao
         return $statement->fetch() ?: null;
     }
 
+    public function assignees(): array
+    {
+        $statement = $this->pdo->prepare('SELECT id, name FROM users ORDER BY id');
+        $statement->execute();
+        return $statement->fetchAll();
+    }
+
+    public function revokeSessions(int $id): void
+    {
+        $statement = $this->pdo->prepare('UPDATE users SET token_version = token_version + 1, row_version = row_version + 1 WHERE id = :id');
+        $statement->execute(['id' => $id]);
+    }
+
     public function adminIdsForUpdate(): array
     {
         if (!$this->pdo->inTransaction()) {

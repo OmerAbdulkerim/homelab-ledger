@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 use flight\Engine;
+use HomelabLedger\Middleware\Access;
+use HomelabLedger\Middleware\RateLimit;
+use HomelabLedger\Service\AuthService;
+use HomelabLedger\Service\TokenService;
 use flight\net\Route;
 use HomelabLedger\Config\Database;
 use HomelabLedger\Service\ApplicationService;
@@ -124,7 +128,18 @@ $resources = [
     '/api/maintenance-tasks' => MaintenanceTaskService::class,
     '/api/users' => UserService::class,
 ];
-$makeService = static fn(string $class): CrudService => new $class($testConnection ?? Database::connect());
+$config = is_file($root . '/backend/config/local.php') ? require $root . '/backend/config/local.php' : [];
+$connection = static function () use (&$testConnection): PDO {
+    return $testConnection ??= Database::connect();
+};
+$auth = static function () use ($connection, $config, $testRun): AuthService {
+    $key = $testRun === false ? 'jwt_secret' : 'test_jwt_secret';
+    return new AuthService($connection(), new TokenService($config[$key] ?? ''));
+};
+$limits = new RateLimit($log->directory, $config['limits'] ?? []);
+$access = new Access($app, $auth, $log);
+$makeService = static fn(string $class): CrudService => (new $class($connection()))->forActor($access->actor);
 require dirname(__DIR__) . '/routes/crud.php';
 require dirname(__DIR__) . '/routes/releases.php';
+require dirname(__DIR__) . '/routes/auth.php';
 $app->start();

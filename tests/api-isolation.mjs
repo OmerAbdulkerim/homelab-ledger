@@ -15,7 +15,7 @@ async function stub(respond) {
   const requests = [];
   const server = createServer((request, response) => {
     requests.push(request.method);
-    respond(response);
+    respond(response, request);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -41,14 +41,18 @@ try {
       error: /redirect mode is set to error|unexpected redirect/,
     },
   ]) {
-    const endpoint = await stub((response) => {
+    const endpoint = await stub((response, request) => {
       if (test.redirect) {
         response.writeHead(302, { Location: target.origin });
       } else {
         response.setHeader('Content-Type', 'application/json');
         if (test.proof) response.setHeader(header, test.proof);
       }
-      response.end('[]');
+      response.end(
+        request.url === '/api/auth/login'
+          ? JSON.stringify({ token: 'stub' })
+          : '[]',
+      );
     });
     try {
       const env = { ...process.env, HOMELAB_API_TEST_RUN: nonce };
@@ -60,7 +64,14 @@ try {
         }),
         (error) => error.code === 1 && test.error.test(error.stderr),
       );
-      assert.deepEqual(endpoint.requests, test.missingRun ? [] : ['GET']);
+      assert.deepEqual(
+        endpoint.requests,
+        test.missingRun
+          ? []
+          : test.proof === nonce
+            ? ['GET', 'POST', 'GET']
+            : ['GET'],
+      );
     } finally {
       await endpoint.close();
     }

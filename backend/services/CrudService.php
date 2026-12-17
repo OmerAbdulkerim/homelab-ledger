@@ -14,6 +14,14 @@ abstract class CrudService
     {
     }
 
+    protected ?array $actor = null;
+
+    public function forActor(array $actor): static
+    {
+        $this->actor = $actor;
+        return $this;
+    }
+
     public function getAll(): array
     {
         return array_map($this->present(...), $this->dao->getAll());
@@ -31,23 +39,45 @@ abstract class CrudService
         return $this->transaction(fn(): array => $this->present($this->dao->create($data)));
     }
 
-    public function update(int $id, array $data): ?array
+    public function update(int $id, array $data, int $version): ?array
     {
         $data = $this->validate($data, creating: false);
 
-        return $this->transaction(function () use ($id, $data): ?array {
+        return $this->transaction(function () use ($id, $data, $version): ?array {
             $this->beforeUpdate($id, $data);
             $current = $this->dao->getById($id, forUpdate: true);
             if ($current === null) {
                 return null;
             }
+            $this->authorizeUpdate($current, $data);
+            if ($current['row_version'] !== $version) {
+                throw new StaleRecord();
+            }
             return $this->present($this->dao->update($id, $this->prepare($data, $current)));
         });
     }
 
-    public function delete(int $id): bool
+    protected function authorizeUpdate(array $current, array $data): void
     {
-        return $this->dao->delete($id);
+    }
+
+    public function delete(int $id, int $version): bool
+    {
+        return $this->transaction(function () use ($id, $version): bool {
+            $current = $this->dao->getById($id, forUpdate: true);
+            if ($current === null) {
+                return false;
+            }
+            if ($current['row_version'] !== $version) {
+                throw new StaleRecord();
+            }
+            $this->beforeDelete($id);
+            return $this->dao->delete($id);
+        });
+    }
+
+    protected function beforeDelete(int $id): void
+    {
     }
 
     abstract protected function validate(array $data, bool $creating): array;

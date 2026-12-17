@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Homelab Ledger API",
-    "version": "0.3.0",
-    "description": "Milestone 3 API for local sample data. This loopback preview has no authentication. Deployment statuses and server specifications describe recorded inventory."
+    "version": "0.4.0",
+    "description": "Local M4 ledger. Register or log in, then paste the returned JWT into Authorize. Use the current row_version for each PATCH or DELETE. Statuses and specifications describe recorded inventory."
   },
   "servers": [
     {
@@ -29,11 +29,17 @@
               }
             }
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
@@ -62,6 +68,18 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
           },
@@ -70,12 +88,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         },
         "requestBody": {
@@ -93,7 +105,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Admin only."
       }
     },
     "/api/servers/{id}": {
@@ -119,14 +132,20 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
@@ -147,14 +166,11 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaType"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -164,6 +180,15 @@
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         },
         "requestBody": {
@@ -175,14 +200,29 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ],
+        "description": "Admin only."
       },
       "delete": {
         "tags": ["Servers"],
         "summary": "Delete a server",
         "responses": {
+          "200": {
+            "$ref": "#/components/responses/RecordDeleted"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -190,16 +230,19 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
-          "200": {
-            "$ref": "#/components/responses/RecordDeleted"
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ],
+        "description": "Admin only."
       }
     },
     "/api/applications": {
@@ -220,18 +263,24 @@
               }
             }
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "post": {
         "tags": ["Applications"],
         "summary": "Create a application",
-        "description": "Provide a GitHub owner and repository together. Clear a link by setting both fields to empty strings.",
+        "description": "Admin only. Provide a GitHub owner and repository together. Clear a link by setting both fields to empty strings.",
         "requestBody": {
           "required": true,
           "content": {
@@ -270,8 +319,17 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -281,9 +339,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -311,21 +366,27 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "patch": {
         "tags": ["Applications"],
         "summary": "Update supplied application fields",
-        "description": "Omitted fields retain their saved values. The service validates the repository pair after applying supplied fields. Use empty strings for both fields to unlink the application.",
+        "description": "Admin only. Omitted fields retain their saved values. The service validates the repository pair after applying supplied fields. Use empty strings for both fields to unlink the application.",
         "requestBody": {
           "required": true,
           "content": {
@@ -354,8 +415,20 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -365,21 +438,29 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
       },
       "delete": {
         "tags": ["Applications"],
         "summary": "Delete a application",
         "responses": {
+          "200": {
+            "$ref": "#/components/responses/RecordDeleted"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -387,16 +468,19 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
-          "200": {
-            "$ref": "#/components/responses/RecordDeleted"
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ],
+        "description": "Admin only."
       }
     },
     "/api/applications/{id}/release": {
@@ -433,8 +517,17 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -458,9 +551,6 @@
                 }
               }
             }
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -483,18 +573,24 @@
               }
             }
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "post": {
         "tags": ["Deployments"],
         "summary": "Create a deployment",
-        "description": "A label identifies an instance of an application on a server. Running and stopped deployments require a nonblank installed version.",
+        "description": "Admin only. A label identifies an instance of an application on a server. Running and stopped deployments require a nonblank installed version.",
         "requestBody": {
           "required": true,
           "content": {
@@ -533,8 +629,17 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -544,9 +649,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -574,21 +676,27 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "patch": {
         "tags": ["Deployments"],
         "summary": "Update supplied deployment fields",
-        "description": "Omitted fields retain their saved values. The resulting running or stopped deployment must have a nonblank installed version.",
+        "description": "Admin only. Omitted fields retain their saved values. The resulting running or stopped deployment must have a nonblank installed version.",
         "requestBody": {
           "required": true,
           "content": {
@@ -617,8 +725,20 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -628,21 +748,29 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
       },
       "delete": {
         "tags": ["Deployments"],
         "summary": "Delete a deployment",
         "responses": {
+          "200": {
+            "$ref": "#/components/responses/RecordDeleted"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -650,16 +778,19 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
-          "200": {
-            "$ref": "#/components/responses/RecordDeleted"
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ],
+        "description": "Admin only."
       }
     },
     "/api/maintenance-tasks": {
@@ -680,18 +811,24 @@
               }
             }
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "post": {
         "tags": ["Maintenance tasks"],
         "summary": "Create a maintenance task",
-        "description": "Exactly one target is required. When switching target type, set the old field to null. Completing a task requires a nonblank outcome. Reopening clears the completion time.",
+        "description": "Exactly one target is required. When switching target type, set the old field to null. Completing a task requires a nonblank outcome. Reopening clears the completion time. Regular users omit status, outcome and assignee. Tasks start open and self-assigned.",
         "requestBody": {
           "required": true,
           "content": {
@@ -729,8 +866,17 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -740,9 +886,6 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         }
       }
@@ -770,21 +913,27 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       },
       "patch": {
         "tags": ["Maintenance tasks"],
         "summary": "Update supplied maintenance task fields",
-        "description": "Omitted fields retain their saved values. The resulting task must have exactly one target. When switching target type, set the old field to null and use the ID of an existing server or deployment. The example assumes deployment 1 exists. Completing a task requires a nonblank outcome. Reopening clears the completion time.",
+        "description": "Omitted fields retain their saved values. The resulting task must have exactly one target. When switching target type, set the old field to null and use the ID of an existing server or deployment. The example assumes deployment 1 exists. Completing a task requires a nonblank outcome. Reopening clears the completion time. Regular users may only edit title, description, status and outcome on assigned tasks.",
         "requestBody": {
           "required": true,
           "content": {
@@ -813,8 +962,20 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -824,21 +985,29 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
       },
       "delete": {
         "tags": ["Maintenance tasks"],
         "summary": "Delete a maintenance task",
         "responses": {
+          "200": {
+            "$ref": "#/components/responses/RecordDeleted"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -846,16 +1015,19 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
-          "200": {
-            "$ref": "#/components/responses/RecordDeleted"
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ],
+        "description": "Admin only."
       }
     },
     "/api/users": {
@@ -876,13 +1048,20 @@
               }
             }
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "description": "Admin only."
       },
       "post": {
         "tags": ["Users"],
@@ -897,7 +1076,8 @@
               "example": {
                 "name": "Sample account",
                 "email": "sample@example.test",
-                "password": "local-example-password"
+                "password": "local-example-password",
+                "current_password": "ledger-admin"
               }
             }
           }
@@ -924,8 +1104,17 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -933,14 +1122,14 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         },
-        "description": "New accounts start as regular users. Passwords are hashed and excluded from responses."
+        "description": "Admin only. Create a regular account with a temporary password. Confirm the acting admin password."
       }
     },
     "/api/users/{id}": {
@@ -966,16 +1155,23 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
-        }
+        },
+        "description": "Admin only."
       },
       "patch": {
         "tags": ["Users"],
@@ -1004,8 +1200,20 @@
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
@@ -1013,24 +1221,35 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
           }
         },
-        "description": "Change profile, password or role in the local preview. The final admin cannot be demoted."
+        "description": "Admin only. Edit another account. Confirm current_password for role, email or password changes. Resets force a new password and revoke sessions.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
       },
       "delete": {
         "tags": ["Users"],
         "summary": "Delete a user",
         "responses": {
+          "200": {
+            "$ref": "#/components/responses/RecordDeleted"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -1038,17 +1257,322 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "description": "Admin only. Task assignments for the deleted user are cleared. The final admin is protected.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["current_password"],
+                "properties": {
+                  "current_password": {
+                    "type": "string",
+                    "format": "password",
+                    "writeOnly": true,
+                    "description": "Acting user's current password"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Sign in for one hour",
+        "responses": {
+          "200": {
+            "description": "Sign in for one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
-          "200": {
-            "$ref": "#/components/responses/RecordDeleted"
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         },
-        "description": "Task assignments for the deleted user are cleared. The final admin is protected."
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              },
+              "example": {
+                "email": "admin@homelab.example",
+                "password": "ledger-admin"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a regular user and sign in",
+        "responses": {
+          "201": {
+            "description": "Register a regular user and sign in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              },
+              "example": {
+                "name": "Example",
+                "email": "new@example.test",
+                "password": "example-password"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Read your account",
+        "responses": {
+          "200": {
+            "description": "Read your account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Authentication"],
+        "summary": "Edit your account",
+        "responses": {
+          "200": {
+            "description": "Edit your account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          }
+        },
+        "description": "Confirm current_password for email or password changes. These changes revoke all sessions. Temporary passwords must be replaced first.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Version"
+          }
+        ]
+      }
+    },
+    "/api/auth/logout-everywhere": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Invalidate all sessions",
+        "responses": {
+          "200": {
+            "description": "Invalidate all sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/assignees": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Read task assignee names",
+        "responses": {
+          "200": {
+            "description": "Read task assignee names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "name"],
+                    "properties": {
+                      "id": {
+                        "$ref": "#/components/schemas/RecordId"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
       }
     }
   },
@@ -1155,7 +1679,8 @@
           "storage_gib",
           "notes",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "row_version"
         ],
         "properties": {
           "id": {
@@ -1173,6 +1698,11 @@
             "type": "string",
             "description": "Database-managed UTC time in YYYY-MM-DD HH:MM:SS.ffffff format.",
             "readOnly": true
+          },
+          "row_version": {
+            "type": "integer",
+            "minimum": 1,
+            "readOnly": true
           }
         }
       },
@@ -1182,6 +1712,10 @@
         "properties": {
           "error": {
             "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "examples": ["stale_record"]
           }
         }
       },
@@ -1234,13 +1768,19 @@
           "description",
           "github_owner",
           "github_repo",
-          "notes"
+          "notes",
+          "row_version"
         ],
         "properties": {
           "id": {
             "type": "integer",
             "minimum": 1,
             "maximum": 4294967295,
+            "readOnly": true
+          },
+          "row_version": {
+            "type": "integer",
+            "minimum": 1,
             "readOnly": true
           }
         }
@@ -1363,7 +1903,8 @@
           "deployed_on",
           "notes",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "row_version"
         ],
         "properties": {
           "id": {
@@ -1380,6 +1921,11 @@
           "updated_at": {
             "type": "string",
             "description": "Database-managed UTC time in YYYY-MM-DD HH:MM:SS.ffffff format.",
+            "readOnly": true
+          },
+          "row_version": {
+            "type": "integer",
+            "minimum": 1,
             "readOnly": true
           }
         }
@@ -1487,7 +2033,8 @@
           "status",
           "due_on",
           "outcome",
-          "completed_at"
+          "completed_at",
+          "row_version"
         ],
         "properties": {
           "id": {
@@ -1500,6 +2047,11 @@
             "type": ["string", "null"],
             "readOnly": true,
             "description": "Service-managed UTC completion time in YYYY-MM-DD HH:MM:SS format."
+          },
+          "row_version": {
+            "type": "integer",
+            "minimum": 1,
+            "readOnly": true
           }
         }
       },
@@ -1585,7 +2137,7 @@
             "$ref": "#/components/schemas/UserFields"
           }
         ],
-        "required": ["id", "name", "email", "role"],
+        "required": ["id", "name", "email", "role", "row_version", "must_change_password"],
         "properties": {
           "id": {
             "type": "integer",
@@ -1597,6 +2149,16 @@
             "type": "string",
             "enum": ["admin", "user"],
             "description": "New accounts start as regular users."
+          },
+          "row_version": {
+            "type": "integer",
+            "minimum": 1,
+            "readOnly": true
+          },
+          "must_change_password": {
+            "type": "integer",
+            "enum": [0, 1],
+            "readOnly": true
           }
         }
       },
@@ -1606,7 +2168,7 @@
             "$ref": "#/components/schemas/UserFields"
           }
         ],
-        "required": ["name", "email", "password"],
+        "required": ["name", "email", "password", "current_password"],
         "unevaluatedProperties": false,
         "properties": {
           "password": {
@@ -1616,6 +2178,12 @@
             "maxLength": 72,
             "writeOnly": true,
             "description": "At least 8 characters and at most 72 UTF-8 bytes, with no NUL characters."
+          },
+          "current_password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "description": "Acting user's current password"
           }
         }
       },
@@ -1625,7 +2193,14 @@
             "$ref": "#/components/schemas/UserFields"
           }
         ],
-        "minProperties": 1,
+        "type": "object",
+        "oneOf": [
+          {"required": ["name"], "maxProperties": 1},
+          {
+            "required": ["current_password"],
+            "anyOf": [{"required": ["email"]}, {"required": ["password"]}, {"required": ["role"]}]
+          }
+        ],
         "unevaluatedProperties": false,
         "properties": {
           "password": {
@@ -1639,6 +2214,12 @@
           "role": {
             "type": "string",
             "enum": ["admin", "user"]
+          },
+          "current_password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "description": "Acting user's current password"
           }
         }
       },
@@ -1668,14 +2249,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "state",
-          "name",
-          "repositoryUrl",
-          "tag",
-          "releaseUrl",
-          "published"
-        ]
+        "required": ["state", "name", "repositoryUrl", "tag", "releaseUrl", "published"]
       },
       "NoRelease": {
         "type": "object",
@@ -1726,6 +2300,89 @@
           }
         },
         "required": ["state", "message"]
+      },
+      "Register": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserFields"
+          }
+        ],
+        "required": ["name", "email", "password"],
+        "unevaluatedProperties": false,
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "writeOnly": true,
+            "description": "At least 8 characters and at most 72 UTF-8 bytes, with no NUL characters."
+          }
+        }
+      },
+      "ProfilePatch": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserFields"
+          }
+        ],
+        "type": "object",
+        "oneOf": [
+          {"required": ["name"], "maxProperties": 1},
+          {
+            "required": ["current_password"],
+            "anyOf": [{"required": ["email"]}, {"required": ["password"]}]
+          }
+        ],
+        "unevaluatedProperties": false,
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "writeOnly": true,
+            "description": "At least 8 characters and at most 72 UTF-8 bytes, with no NUL characters."
+          },
+          "current_password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "description": "Acting user's current password"
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": ["email", "password"],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": ["token", "expires_at", "user"],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "integer",
+            "description": "Expiry in Unix seconds"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
       }
     },
     "responses": {
@@ -1819,6 +2476,51 @@
             }
           }
         }
+      },
+      "Unauthorized": {
+        "description": "Invalid credentials or missing, expired or revoked JWT.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Invalid credentials or missing, expired or revoked JWT."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Role, assignment or temporary-password restriction.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Role, assignment or temporary-password restriction."
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds until the next attempt window.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 60}
+          }
+        },
+        "description": "Retry after the current rate limit window.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Retry after the current rate limit window."
+            }
+          }
+        }
       }
     },
     "parameters": {
@@ -1829,7 +2531,30 @@
         "schema": {
           "$ref": "#/components/schemas/RecordId"
         }
+      },
+      "Version": {
+        "name": "X-Record-Version",
+        "in": "header",
+        "required": true,
+        "description": "Version read when the edit or delete was opened.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
-  }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
 }

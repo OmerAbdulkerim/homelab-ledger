@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\MaintenanceTaskDao;
+use DomainException;
 use InvalidArgumentException;
 use PDO;
 
@@ -29,8 +30,23 @@ final class MaintenanceTaskService extends CrudService
         return $data;
     }
 
+    protected function authorizeUpdate(array $current, array $data): void
+    {
+        if ($this->actor['role'] !== 'admin' && ($current['assigned_user_id'] !== $this->actor['id']
+            || array_diff(array_keys($data), ['title', 'description', 'status', 'outcome']))) {
+            throw new DomainException('Only the assignee can edit task details. Scheduling and assignment require an admin.', 403);
+        }
+    }
+
     protected function prepare(array $data, array $current): array
     {
+        if (!$current && $this->actor['role'] !== 'admin') {
+            if (array_diff(array_keys($data), ['title', 'server_id', 'deployment_id', 'due_on', 'description'])) {
+                throw new DomainException('New tasks start open and are assigned to you.', 403);
+            }
+            $data['assigned_user_id'] = $this->actor['id'];
+            $data['status'] = 'open';
+        }
         $task = $data + $current;
         if (isset($task['server_id']) === isset($task['deployment_id'])) {
             throw new InvalidArgumentException('Choose exactly one server or deployment for this task.');

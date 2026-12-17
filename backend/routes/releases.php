@@ -30,4 +30,4 @@ $app->route('GET /api/applications/@id/release', function (string $value) use ($
         $log->error('github ' . $result['state']);
     }
     $app->json($result, $status);
-});
+})->addMiddleware([$access, $access->allow(['GET'])]);
