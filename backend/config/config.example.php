@@ -20,5 +20,8 @@ return [
         'password' => 'replace-me',
     ],
     'jwt_secret' => 'replace-with-a-random-secret-in-m4',
+    'test_jwt_secret' => 'replace-with-an-independent-random-secret',
+    // Attempts per minute per IP. Confirmations are also scoped to the actor.
+    'limits' => ['login' => 20, 'register' => 10, 'confirm' => 30],
     'github_token' => null, // Optional for GitHub release lookup.
 ];
