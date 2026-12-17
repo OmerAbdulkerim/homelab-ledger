@@ -1,6 +1,6 @@
 // Open /tests/templates.html through the same local HTTP server as the SPA.
 import { loadTemplates } from '../frontend/js/services/template-service.js';
-import { seedData } from '../frontend/js/models/seed.js';
+import { seedData } from './fixtures.mjs';
 import { entities } from '../frontend/js/models/entities.js';
 import { shell, errorPage } from '../frontend/js/views/ui.js';
 import { authView, accountView } from '../frontend/js/views/auth.js';
@@ -46,7 +46,7 @@ try {
     'Overview relationships missing.',
   );
   for (const entity of Object.keys(entities)) {
-    const row = data[entity][0];
+    const row = data[entity][entity === 'users' ? 1 : 0];
     const detail = inventory.inventoryDetail(entity, row, data, admin);
     const page = inventory.workspace(
       entity,
@@ -141,7 +141,13 @@ try {
     errorPage(403, payload).querySelector('p').textContent === payload,
     'Error message is not safe text.',
   );
-  for (const state of ['sample', 'no-release', 'failure', 'unlinked']) {
+  for (const state of [
+    'available',
+    'no-release',
+    'unavailable',
+    'rate-limited',
+    'unlinked',
+  ]) {
     const result = upstreamResult(
       {
         state,

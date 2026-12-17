@@ -5,13 +5,13 @@ export function upstreamContainer(application, installed = '') {
   section.dataset.applicationId = application.id;
   section.dataset.installed = installed;
   if (!application.github_owner)
-    section.querySelector('.preview-state').remove();
+    section.querySelector('[data-action=retry-upstream]').remove();
   return section;
 }
 
 export function upstreamResult(result, installed) {
   if (result.state === 'unlinked') return element('upstream-unlinked');
-  if (result.state === 'failure') {
+  if (['unavailable', 'rate-limited'].includes(result.state)) {
     const failure = element('upstream-failure');
     text(failure, '[data-message]', result.message);
     if (installed) text(failure, '[data-installed]', `Installed: ${installed}`);
@@ -32,6 +32,12 @@ export function upstreamResult(result, installed) {
     '[data-label]',
     noRelease ? 'Open repository' : 'Read release notes',
   );
-  root.querySelector('.api-caption').hidden = !noRelease;
+  text(
+    root,
+    '.api-caption',
+    result.retrieved
+      ? 'Checked ' + new Date(result.retrieved).toLocaleString()
+      : '',
+  );
   return root;
 }

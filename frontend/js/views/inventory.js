@@ -1,3 +1,4 @@
+import { httpUrl } from '../models/validation.js';
 import { entities } from '../models/entities.js';
 import { element, view, nodes, text, icon, link, actionLink } from './ui.js';
 import { upstreamContainer } from './upstream.js';
@@ -9,7 +10,13 @@ export const dateLabel = (value) =>
         month: 'short',
         year: 'numeric',
         timeZone: 'Europe/Sarajevo',
-      }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value))
+      }).format(
+        new Date(
+          value.length === 10
+            ? `${value}T12:00:00Z`
+            : value.replace(' ', 'T') + (value.includes(' ') ? 'Z' : ''),
+        ),
+      )
     : 'No date';
 
 export function recordName(entity, row, data) {
@@ -234,6 +241,13 @@ export function inventoryDetail(entity, row, data, user) {
       fields([
         ['Hostname', row.hostname],
         ['Purpose', row.purpose],
+        ['Operating system', row.operating_system ?? 'Unknown'],
+        ['OS version', row.os_version ?? 'Unknown'],
+        ['CPU model', row.cpu_model ?? 'Unknown'],
+        ['CPU cores', row.cpu_cores ?? 'Unknown'],
+        ['RAM', row.ram_mib ? row.ram_mib + ' MiB' : 'Unknown'],
+        ['Storage', row.storage_gib ? row.storage_gib + ' GiB' : 'Unknown'],
+        ...timestamps(row),
       ]),
       relatedDeployments(
         data.deployments.filter((item) => item.server_id === row.id),
@@ -275,6 +289,15 @@ export function inventoryDetail(entity, row, data, user) {
   );
 }
 
+function timestamps(row) {
+  return [
+    ['Created', row.created_at],
+    ['Last updated', row.updated_at],
+  ].map(([label, time]) => [
+    label,
+    time ? time.split('.')[0] + ' UTC' : 'Unknown',
+  ]);
+}
 function formField(field, row, data, user) {
   const kind =
     field.type === 'textarea'
@@ -307,10 +330,16 @@ function formField(field, row, data, user) {
       control.value = String(value);
   } else {
     if (kind === 'text') control.type = field.type || 'text';
-    if (field.max) control.maxLength = field.max;
+    if (field.type === 'number') {
+      control.min = 1;
+      control.max = field.max;
+      control.step = 1;
+    } else if (field.max) control.maxLength = field.max;
     if (field.min) control.minLength = field.min;
     control.value = field.type === 'password' ? '' : value;
-    if (field.type === 'password') control.autocomplete = 'new-password';
+    if (field.type === 'password')
+      control.autocomplete =
+        field.name === 'current_password' ? 'current-password' : 'new-password';
   }
   return label;
 }
@@ -327,15 +356,23 @@ export function editForm(entity, row, data, user, isNew) {
   const visibleFields = definition.fields.filter(
     (field) =>
       (!field.adminOnly || user.role === 'admin') &&
-      (!field.newOnly || isNew) &&
+      (!field.editOnly || !isNew) &&
       (!field.userReadOnly || user.role === 'admin' || isNew) &&
       (!field.hideOnRegularCreate || user.role === 'admin' || !isNew),
   );
-  form
-    .querySelector('[data-fields]')
-    .replaceWith(
-      ...visibleFields.map((field) => formField(field, row, data, user)),
-    );
+  form.querySelector('[data-fields]').replaceWith(
+    ...visibleFields.map((field) =>
+      formField(
+        {
+          ...field,
+          required: field.required || (field.requiredOnCreate && isNew),
+        },
+        row,
+        data,
+        user,
+      ),
+    ),
+  );
   text(
     form,
     '[type="submit"]',
@@ -346,9 +383,7 @@ export function editForm(entity, row, data, user, isNew) {
   return nodes(
     detailHeader(
       `${isNew ? 'Add' : 'Edit'} ${definition.singular}`,
-      isNew
-        ? 'A new record in your sample workspace.'
-        : recordName(entity, row, data),
+      isNew ? 'Add a record to your workspace.' : recordName(entity, row, data),
     ),
     form,
   );
@@ -356,7 +391,14 @@ export function editForm(entity, row, data, user, isNew) {
 export function deleteDialog(entity, row, data) {
   const dialog = element('delete-dialog-view');
   text(dialog, 'h2', `Delete ${entities[entity].singular}?`);
-  text(dialog, '[data-record-name]', recordName(entity, row, data));
+  const name = recordName(entity, row, data);
+  text(
+    dialog,
+    '[data-record-name]',
+    entity === 'deployments'
+      ? name + ' · ' + recordSubtitle(entity, row, data)
+      : name,
+  );
   text(
     dialog,
     '[data-deletion-rule]',
@@ -365,6 +407,7 @@ export function deleteDialog(entity, row, data) {
       : 'Records with dependent deployments or maintenance cannot be removed.',
   );
   const confirm = dialog.querySelector('[data-action="confirm-delete"]');
+  dialog.querySelector('[data-confirm]').hidden = entity !== 'users';
   confirm.dataset.entity = entity;
   confirm.dataset.id = row.id;
   confirm.textContent = `Delete ${entities[entity].singular}`;
@@ -379,16 +422,23 @@ export function deploymentDetail(row, data, user) {
   const tasks = data.maintenance.filter(
     (item) => item.deployment_id === row.id,
   );
-  const external = row.url
+  let safeUrl = '';
+  try {
+    safeUrl = httpUrl(row.url);
+  } catch {
+    /* Keep unsafe saved links inert. */
+  }
+  const external = safeUrl
     ? actionLink('Open interface', row.url, 'external', true)
     : null;
   const metadata = fields([
     ['Server', link(`#/servers/${row.server_id}`, server.name)],
+    ...timestamps(row),
     ['Version', row.installed_version || 'Not recorded'],
     ['Status', `Recorded: ${row.status}`],
     [
       'Interface',
-      row.url ? link(row.url, new URL(row.url).host, true) : 'Not recorded',
+      safeUrl ? link(safeUrl, new URL(safeUrl).host, true) : 'Not recorded',
     ],
   ]);
   const body = view('deployment-detail');
@@ -474,7 +524,9 @@ export function userDetail(row, data, user) {
     detailHeader(
       row.name,
       row.role === 'admin' ? 'Admin' : 'Regular user',
-      adminActions('users', row, user),
+      row.id === user.id
+        ? actionLink('Your account', '#/account', 'account')
+        : adminActions('users', row, user),
     ),
     fields([
       ['Email', row.email],
@@ -485,6 +537,6 @@ export function userDetail(row, data, user) {
       data,
     ),
     element('user-note'),
-    deleteAction('users', row, user),
+    row.id === user.id ? null : deleteAction('users', row, user),
   );
 }

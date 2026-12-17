@@ -26,26 +26,24 @@
   <section class="detail-section"><h3>Outcome</h3><p class="preserve-lines" data-outcome></p><p class="inline-note" data-completed hidden></p></section>
   <p class="inline-note" data-read-only hidden>An admin or the assigned user can edit this task. Ask an admin to assign it to you.</p>
 </template>
-<template id="user-note"><p class="inline-note">Demo accounts are held in memory. No real access or infrastructure credentials are stored.</p></template>
+<template id="user-note"><p class="inline-note">Password resets require a new password on the next login.</p></template>
 
 <template id="upstream-section">
   <section class="detail-section upstream-section" data-upstream>
     <h3>Upstream reference</h3>
-    <div data-upstream-result aria-live="polite" aria-busy="true"><p class="muted">Loading sample release…</p></div>
-    <label class="preview-state">Preview state<select name="upstream_mode" aria-label="Upstream preview state">
-      <option value="sample">Sample release</option><option value="no-release">No published release</option><option value="failure">GitHub unavailable</option>
-    </select></label>
+    <div data-upstream-result aria-live="polite" aria-busy="true"><p class="muted">Loading release…</p></div>
+    <button class="text-button" data-action="retry-upstream">Refresh release</button>
   </section>
 </template>
 <template id="upstream-unlinked"><p class="muted">No GitHub repository linked. An admin can add one to the application record.</p></template>
 <template id="upstream-versions">
   <div class="version-comparison">
     <div data-installed><span>Installed</span><strong></strong></div>
-    <div data-latest><span>Latest release (sample)</span><strong></strong></div>
+    <div data-latest><span>Latest release</span><strong></strong></div>
   </div>
   <a class="release-link" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span><span data-label>Read release notes</span></a>
-  <p class="api-caption" hidden>Sample response. Inventory remains available.</p>
+  <p class="api-caption"></p>
 </template>
 <template id="upstream-failure">
-  <div class="upstream-failure"><p data-message></p><p class="muted" data-installed></p><button class="text-button" data-action="retry-upstream">Show sample release</button></div>
+  <div class="upstream-failure"><p data-message></p><p class="muted" data-installed></p></div>
 </template>

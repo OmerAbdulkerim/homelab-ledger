@@ -1,4 +1,4 @@
-// Static frontend assets only. Future backend requests also belong in services.
+// Templates are static assets loaded once before routing.
 const files = [
   'shell.html',
   'login.html',

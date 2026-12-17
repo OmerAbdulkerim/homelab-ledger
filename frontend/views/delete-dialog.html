@@ -1,6 +1,7 @@
 <template id="delete-dialog-view">
   <dialog id="delete-dialog" aria-labelledby="delete-title">
-    <h2 id="delete-title"></h2><p>Remove <strong data-record-name></strong> from this sample workspace? <span data-deletion-rule></span></p>
+    <h2 id="delete-title"></h2><p>Remove <strong data-record-name></strong> from the workspace? <span data-deletion-rule></span></p>
+    <label data-confirm hidden>Your current admin password<input type="password" name="current_password" autocomplete="current-password"></label>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions">
       <button class="button" data-action="cancel-delete" autofocus>Keep record</button>

@@ -1,7 +1,7 @@
 export function required(value, label, max = 200) {
-  const clean = String(value ?? '').trim();
-  if (!clean) throw new Error(`${label} is required.`);
-  if (clean.length > max)
+  const clean = String(value ?? '');
+  if (!/[^\s\u0085]/u.test(clean)) throw new Error(`${label} is required.`);
+  if (Array.from(clean).length > max)
     throw new Error(`${label} must be ${max} characters or fewer.`);
   return clean;
 }
@@ -13,13 +13,19 @@ export function email(value) {
 }
 export function password(value) {
   const clean = String(value ?? '');
-  if (clean.length < 8 || clean.length > 128)
-    throw new Error('Use a password between 8 and 128 characters.');
+  if (
+    Array.from(clean).length < 8 ||
+    new TextEncoder().encode(clean).length > 72 ||
+    clean.includes('\0')
+  )
+    throw new Error(
+      'Use at least 8 characters and at most 72 UTF-8 bytes, without NUL.',
+    );
   return clean;
 }
 export function httpUrl(value) {
-  const clean = String(value ?? '').trim();
-  if (!clean) return '';
+  const clean = String(value ?? '');
+  if (!/[^\s\u0085]/u.test(clean)) return '';
   if (clean.length > 2048)
     throw new Error('URL must be 2048 characters or fewer.');
   let parsed;
@@ -34,5 +40,5 @@ export function httpUrl(value) {
     parsed.password
   )
     throw new Error('Use an HTTP(S) URL without embedded credentials.');
-  return parsed.href;
+  return clean;
 }

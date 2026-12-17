@@ -115,6 +115,7 @@ export function shell(user, section, content) {
     if (section === key) item.setAttribute('aria-current', 'page');
     nav.append(item);
   }
+  if (user.must_change_password) nav.remove();
   root.querySelector('main').append(content);
   return root;
 }
