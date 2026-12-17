@@ -8,6 +8,13 @@ export function overviewView(data, user) {
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Sarajevo',
   }).format(new Date());
+  const names = new Map(data.users.map((row) => [row.id, row.name]));
+  const byServer = new Map();
+  for (const deployment of data.deployments) {
+    const id = deployment.server_id;
+    if (!byServer.has(id)) byServer.set(id, []);
+    byServer.get(id).push(deployment);
+  }
   const page = element('overview-view');
   text(
     page,
@@ -15,9 +22,32 @@ export function overviewView(data, user) {
     `${data.servers.length} servers · ${data.applications.length} applications · ${data.deployments.length} deployments`,
   );
   const work = page.querySelector('[data-maintenance]');
-  if (pending.length) {
+  const admin = user.role === 'admin';
+  const mine = (task) => task.assigned_user_id === user.id;
+  const assigned = admin ? pending : pending.filter(mine);
+  const late = assigned.filter(
+    (task) => task.due_on && task.due_on < today,
+  ).length;
+  const unassigned = pending.filter((task) => !task.assigned_user_id).length;
+  if (!admin) {
+    page.querySelector('[data-add-server]').remove();
+    text(work, 'h2', 'My maintenance');
+  }
+  text(
+    work,
+    '[data-task-summary]',
+    admin
+      ? [
+          pending.length + ' pending',
+          late + ' overdue',
+          unassigned + ' unassigned',
+        ].join(' · ')
+      : [assigned.length + ' assigned to me', late + ' overdue'].join(' · '),
+  );
+  function appendWork(rows) {
+    if (!rows.length) return;
     const list = element('work-list');
-    pending.forEach((task) => {
+    rows.forEach((task) => {
       const item = element('work-item');
       const title = item.querySelector('.task-title');
       title.href = `#/maintenance/${task.id}`;
@@ -26,7 +56,7 @@ export function overviewView(data, user) {
         .querySelector('.task-context')
         .append(
           taskTarget(task, data),
-          ` · ${data.users.find((row) => row.id === task.assigned_user_id)?.name || 'Unassigned'}`,
+          ` · ${names.get(task.assigned_user_id) || 'Unassigned'}`,
         );
       const due = item.querySelector('.task-due');
       const overdue = Boolean(task.due_on && task.due_on < today);
@@ -37,7 +67,13 @@ export function overviewView(data, user) {
       list.append(item);
     });
     work.append(list);
-  } else work.append(element('no-pending'));
+  }
+  appendWork(assigned);
+  if (!pending.length) work.append(element('no-pending'));
+  if (!admin && assigned.length < pending.length) {
+    work.append(element('other-work'));
+    appendWork(pending.filter((task) => !mine(task)));
+  }
   const index = page.querySelector('.server-index');
   if (!data.servers.length) index.append(element('no-servers'));
   data.servers.forEach((server) => {
@@ -46,9 +82,7 @@ export function overviewView(data, user) {
     text(summary, 'strong', server.name);
     text(summary, '[data-hostname]', server.hostname);
     text(summary, 'p', server.purpose);
-    const deployments = data.deployments.filter(
-      (row) => row.server_id === server.id,
-    );
+    const deployments = byServer.get(server.id) || [];
     const list = summary.querySelector('ul');
     if (!deployments.length) list.append(element('no-deployments'));
     deployments.forEach((row) => {

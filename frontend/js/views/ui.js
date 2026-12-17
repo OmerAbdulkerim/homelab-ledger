@@ -1,5 +1,6 @@
 import { cloneTemplate } from '../services/template-service.js';
 const paths = {
+  refresh: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
   overview: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
   servers: 'M3 3h18v7H3ZM3 14h18v7H3ZM7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6',
   applications: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
