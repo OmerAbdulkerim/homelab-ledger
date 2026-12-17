@@ -139,6 +139,9 @@ try {
   await expect(admin.locator('.record-heading h2')).toHaveText(name);
   await expect(admin.locator('.record-detail')).toContainText('4096 MiB');
   await login(regular, 'user');
+  const readerToken = await regular.evaluate(() =>
+    sessionStorage.getItem('ledger.session'),
+  );
   await regular.goto(origin + '/#/servers/' + host);
   await expect(regular.locator('.record-heading h2')).toHaveText(name);
   await expect(regular.locator('[data-action=delete]')).toHaveCount(0);
@@ -421,8 +424,33 @@ try {
   await expect(docs.locator('.opblock')).toHaveCount(32);
   await docs.locator('.auth-wrapper .authorize').click();
   await expect(docs.locator('.dialog-ux')).toContainText('bearerAuth');
+  await docs.locator('.dialog-ux input').fill(readerToken);
+  await docs.locator('.dialog-ux button.authorize').click();
+  await docs.locator('.dialog-ux .btn-done').click();
+  for (const [path, status] of [
+    ['/api/servers', 200],
+    ['/api/users', 403],
+  ]) {
+    const block = docs.locator(
+      '.opblock-get:has(.opblock-summary-path[data-path="' + path + '"])',
+    );
+    await block.locator('.opblock-summary-control').click();
+    await block.getByRole('button', { name: 'Try it out' }).click();
+    const reply = docs.waitForResponse((r) => r.url() === origin + path);
+    await block.getByRole('button', { name: 'Execute' }).click();
+    const response = await reply;
+    assert.equal(response.status(), status);
+    assert.ok(
+      (await response.request().headerValue('authorization')) ===
+        'Bearer ' + readerToken,
+      'Swagger must send the authorized reader session.',
+    );
+    const result = await response.json();
+    if (status === 200) assert.ok(Array.isArray(result) && result.length > 0);
+    else assert.equal(typeof result.error, 'string');
+  }
   console.log(
-    'PASS: Swagger displays the 32 operations and bearer authorization.',
+    'PASS: Swagger displays 32 operations and executes allowed and forbidden reads with a bearer token.',
   );
   await admin.goto(origin + '/#/deployments/1');
   await expect(admin.locator('[data-upstream-result]')).toContainText(

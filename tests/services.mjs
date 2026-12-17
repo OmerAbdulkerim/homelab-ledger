@@ -172,8 +172,24 @@ assert.equal(calls.length, before + 1);
 await getUpstream(app, true);
 reply = () =>
   Response.json({ state: 'no-release', name: app.github_owner + '/other' });
-await getUpstream({ ...app, github_repo: 'other' });
-assert.equal(calls.length, before + 3);
+const relinked = { ...app, github_repo: 'other' };
+const now = Date.now;
+try {
+  let elapsed = 0;
+  Date.now = () => 1700000000000 + elapsed;
+  const first = await getUpstream(relinked);
+  assert.equal(first.state, 'no-release');
+  assert.equal(calls.length, before + 3);
+  elapsed = 899999;
+  assert.equal(await getUpstream(relinked), first);
+  assert.equal(calls.length, before + 3);
+  elapsed = 900000;
+  const fresh = await getUpstream(relinked);
+  assert.equal(fresh.retrieved - first.retrieved, elapsed);
+  assert.equal(calls.length, before + 4);
+} finally {
+  Date.now = now;
+}
 reply = () => Response.json({ error: 'denied' }, { status: 403 });
 await assert.rejects(ledger.remove('servers', { id: 1, row_version: 2 }), {
   status: 403,
