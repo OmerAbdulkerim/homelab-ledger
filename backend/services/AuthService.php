@@ -41,10 +41,10 @@ final class AuthService
         return $this->tokens->issue($account) + ['user' => UserService::profile($account)];
     }
 
-    public function authenticate(string $header): array
+    public function authenticate(string $header, bool $forUpdate = false): array
     {
         $claims = $this->tokens->verify($header);
-        $account = $this->users->getById((int) $claims->sub);
+        $account = $this->users->getById((int) $claims->sub, $forUpdate);
         if (!$account || $account['token_version'] !== $claims->ver) {
             throw new DomainException('Sign in again to continue.', 401);
         }
@@ -57,8 +57,11 @@ final class AuthService
             && password_verify($password, $account['password_hash']);
     }
 
-    public function logoutEverywhere(int $id): void
+    public function logoutEverywhere(string $header): void
     {
-        $this->users->revokeSessions($id);
+        $claims = $this->tokens->verify($header);
+        if (!$this->users->revokeSessions((int) $claims->sub, $claims->ver)) {
+            throw new DomainException('Sign in again to continue.', 401);
+        }
     }
 }

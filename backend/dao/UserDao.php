@@ -28,10 +28,14 @@ final class UserDao extends BaseDao
         return $statement->fetchAll();
     }
 
-    public function revokeSessions(int $id): void
+    public function revokeSessions(int $id, int $version): bool
     {
-        $statement = $this->pdo->prepare('UPDATE users SET token_version = token_version + 1, row_version = row_version + 1 WHERE id = :id');
-        $statement->execute(['id' => $id]);
+        $statement = $this->pdo->prepare(
+            'UPDATE users SET token_version = token_version + 1, row_version = row_version + 1
+             WHERE id = :id AND token_version = :version'
+        );
+        $statement->execute(['id' => $id, 'version' => $version]);
+        return $statement->rowCount() === 1;
     }
 
     public function adminIdsForUpdate(): array

@@ -37,8 +37,8 @@ $app->route('GET|PATCH /api/auth/me', function () use ($app, $access, $input, $m
     $app->json($users->update($actor['id'], $data, $expected));
 })->addMiddleware([$access, $access->allow(['GET', 'PATCH'], true)]);
 
-$app->route('POST /api/auth/logout-everywhere', function () use ($app, $access, $auth): void {
-    $auth()->logoutEverywhere($access->actor['id']);
+$app->route('POST /api/auth/logout-everywhere', function () use ($app, $auth): void {
+    $auth()->logoutEverywhere($_SERVER['HTTP_AUTHORIZATION'] ?? '');
     $app->json(['message' => 'All sessions ended.']);
 })->addMiddleware([$access, $access->allow(['POST'], true)]);
 

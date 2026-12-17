@@ -15,10 +15,12 @@ abstract class CrudService
     }
 
     protected ?array $actor = null;
+    private ?\Closure $lockActor = null;
 
-    public function forActor(array $actor): static
+    public function forActor(array $actor, \Closure $lockActor): static
     {
         $this->actor = $actor;
+        $this->lockActor = $lockActor;
         return $this;
     }
 
@@ -98,17 +100,23 @@ abstract class CrudService
 
     protected function transaction(callable $work): mixed
     {
-        if ($this->pdo->inTransaction()) {
-            return $work();
+        $owner = !$this->pdo->inTransaction();
+        if ($owner) {
+            $this->pdo->beginTransaction();
         }
-
-        $this->pdo->beginTransaction();
         try {
+            // A session may have been revoked since the route middleware ran.
+            // Public registration has no authenticated actor.
+            if ($this->lockActor !== null) {
+                $this->actor = ($this->lockActor)();
+            }
             $result = $work();
-            $this->pdo->commit();
+            if ($owner) {
+                $this->pdo->commit();
+            }
             return $result;
         } catch (Throwable $error) {
-            if ($this->pdo->inTransaction()) {
+            if ($owner && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $error;

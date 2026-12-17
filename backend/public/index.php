@@ -150,7 +150,8 @@ $auth = static function () use ($connection, $config, $testRun): AuthService {
     return new AuthService($connection(), new TokenService($config[$key] ?? ''));
 };
 $access = new Access($app, $auth, $log);
-$makeService = static fn(string $class): CrudService => (new $class($connection()))->forActor($access->actor);
+$lockActor = static fn(): array => $auth()->authenticate($_SERVER['HTTP_AUTHORIZATION'] ?? '', forUpdate: true);
+$makeService = static fn(string $class): CrudService => (new $class($connection()))->forActor($access->actor, $lockActor);
 require dirname(__DIR__) . '/routes/crud.php';
 require dirname(__DIR__) . '/routes/releases.php';
 require dirname(__DIR__) . '/routes/auth.php';
