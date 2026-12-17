@@ -6,7 +6,6 @@ namespace HomelabLedger\Service;
 use HomelabLedger\Dao\UserDao;
 use DomainException;
 use HomelabLedger\Dao\MaintenanceTaskDao;
-use InvalidArgumentException;
 use PDO;
 
 final class UserService extends CrudService
@@ -24,14 +23,14 @@ final class UserService extends CrudService
         $this->validateFields($data, $creating, ['name', 'email', 'password'], $creating ? [] : ['role']);
         $this->validateText($data, ['name' => 80, 'email' => 254], nonblank: true);
         if (isset($data['email']) && filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) {
-            throw new InvalidArgumentException('Enter a valid email address.');
+            throw new DomainException('Enter a valid email address.', 422);
         }
         $this->validateChoice($data, 'role', ['admin', 'user']);
         if (array_key_exists('password', $data)) {
             $password = $data['password'];
             if (!is_string($password) || !mb_check_encoding($password, 'UTF-8')
                 || mb_strlen($password, 'UTF-8') < 8 || strlen($password) > 72 || str_contains($password, "\0")) {
-                throw new InvalidArgumentException('Password must have at least 8 characters and at most 72 UTF-8 bytes without NUL.');
+                throw new DomainException('Password must have at least 8 characters and at most 72 UTF-8 bytes without NUL.', 422);
             }
             $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
             unset($data['password']);

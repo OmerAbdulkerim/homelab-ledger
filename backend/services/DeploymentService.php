@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\DeploymentDao;
-use InvalidArgumentException;
+use DomainException;
 use PDO;
 
 final class DeploymentService extends CrudService
@@ -31,7 +31,7 @@ final class DeploymentService extends CrudService
             if (filter_var($url, FILTER_VALIDATE_URL) === false
                 || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
                 || isset($parts['user']) || isset($parts['pass'])) {
-                throw new InvalidArgumentException('URL must be HTTP or HTTPS without embedded credentials.');
+                throw new DomainException('URL must be HTTP or HTTPS without embedded credentials.', 422);
             }
         }
         return $data;
@@ -42,7 +42,7 @@ final class DeploymentService extends CrudService
         $status = $data['status'] ?? $current['status'] ?? 'planned';
         $version = $data['installed_version'] ?? $current['installed_version'] ?? '';
         if ($status !== 'planned' && !$this->hasText($version)) {
-            throw new InvalidArgumentException('An installed version is required for running or stopped deployments.');
+            throw new DomainException('An installed version is required for running or stopped deployments.', 422);
         }
         return $data;
     }

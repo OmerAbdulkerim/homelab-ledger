@@ -5,7 +5,6 @@ namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\MaintenanceTaskDao;
 use DomainException;
-use InvalidArgumentException;
 use PDO;
 
 final class MaintenanceTaskService extends CrudService
@@ -49,12 +48,12 @@ final class MaintenanceTaskService extends CrudService
         }
         $task = $data + $current;
         if (isset($task['server_id']) === isset($task['deployment_id'])) {
-            throw new InvalidArgumentException('Choose exactly one server or deployment for this task.');
+            throw new DomainException('Choose exactly one server or deployment for this task.', 422);
         }
 
         if (($task['status'] ?? 'open') === 'completed') {
             if (!$this->hasText($task['outcome'] ?? '')) {
-                throw new InvalidArgumentException('An outcome is required for a completed task.');
+                throw new DomainException('An outcome is required for a completed task.', 422);
             }
             $data['completed_at'] = $current['completed_at'] ?? gmdate('Y-m-d H:i:s');
         } else {

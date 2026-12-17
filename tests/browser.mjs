@@ -13,6 +13,7 @@ const probe = await fetch(origin + '/openapi.json', {
 assert.ok(probe.headers.get(header) === proof, 'Test server proof mismatch.');
 assert.equal(probe.status, 200);
 await probe.json();
+let live = false;
 const browser = await chromium.launch();
 const errors = [],
   cleanup = new Set();
@@ -25,6 +26,16 @@ async function tab(width) {
   await page.route('**/*', (route) => {
     const req = route.request();
     if (new URL(req.url()).origin !== origin) return route.abort();
+    if (
+      !live &&
+      new URL(req.url()).pathname === '/api/applications/1/release'
+    ) {
+      return route.fulfill({
+        status: 502,
+        headers: { [header]: proof },
+        json: { state: 'unavailable', message: 'GitHub unavailable' },
+      });
+    }
     return route.continue({ headers: { ...req.headers(), [header]: proof } });
   });
   page.on('response', (response) => {
@@ -263,6 +274,57 @@ try {
   await expect(admin.locator('#notice')).toContainText('Record changed');
   await expect(admin.locator('.record-heading h2')).toHaveText('Local draft');
   await remove(admin, 'maintenance', task);
+  const temporary = await tab(650);
+  await temporary.goto(origin + '/#/login');
+  await fill(temporary, {
+    email: 'browser' + suffix + '@example.test',
+    password: 'temporary-test',
+  });
+  await submit(temporary);
+  await expect(temporary.locator('h1')).toHaveText(
+    'Change your temporary password',
+  );
+  await expect(temporary.locator('.section-nav')).toHaveCount(0);
+  await fill(temporary, {
+    current_password: 'temporary-test',
+    password: 'permanent-test',
+    confirm_password: 'permanent-test',
+  });
+  await submit(temporary);
+  await expect(temporary.locator('[data-form=login]')).toBeVisible();
+  await login(
+    temporary,
+    'user',
+    'browser' + suffix + '@example.test',
+    'permanent-test',
+  );
+  // A protected response still expires the session after leaving its panel.
+  let finishLookup;
+  const pending = new Promise((resolve) => {
+    finishLookup = resolve;
+  });
+  await temporary.route(
+    origin + '/api/applications/1/release',
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 401,
+        headers: { [header]: proof },
+        json: { error: 'Session expired' },
+      });
+    },
+  );
+  const lookup = temporary.waitForRequest(
+    origin + '/api/applications/1/release',
+  );
+  await temporary.goto(origin + '/#/deployments/1');
+  await lookup;
+  await temporary.locator('.brand').click();
+  await expect(temporary.locator('h1')).toHaveText('Overview');
+  finishLookup();
+  await expect(temporary.locator('[data-form=login]')).toBeVisible();
+  await admin.reload();
+  await expect(admin.locator('h1')).toHaveText('Maintenance');
   await remove(admin, 'users', account);
   await remove(admin, 'deployments', deployment);
   await remove(admin, 'applications', app);
@@ -362,8 +424,14 @@ try {
   console.log(
     'PASS: Swagger displays the 32 operations and bearer authorization.',
   );
+  await admin.goto(origin + '/#/deployments/1');
+  await expect(admin.locator('[data-upstream-result]')).toContainText(
+    'GitHub unavailable',
+  );
+  await expect(admin.locator('.record-detail')).toContainText('v1.118.2');
   if (process.env.HOMELAB_LIVE_RELEASE === '1') {
-    await admin.goto(origin + '/#/deployments/1');
+    live = true;
+    await action(admin, 'retry-upstream').click();
     const result = admin.locator('[data-upstream-result]');
     await expect(result).toContainText('Read release notes', {
       timeout: 15000,

@@ -30,7 +30,7 @@ $input = static function (Engine $app): array {
     return (array) $body;
 };
 
-$version = static function () use ($recordId): int {
+$version = static function (): int {
     $raw = $_SERVER['HTTP_X_RECORD_VERSION'] ?? '';
     if (!ctype_digit($raw) || (int) $raw < 1 || (int) $raw > 4294967295) {
         throw new DomainException('Supply the record version in X-Record-Version.', 400);

@@ -9,15 +9,14 @@ if (!isset($app, $makeService, $recordId)) {
     return;
 }
 
-$app->route('GET /api/applications/@id/release', function (string $value) use ($app, $makeService, $recordId, $log): void {
+$app->route('GET /api/applications/@id/release', function (string $value) use ($app, $makeService, $recordId, $log, $config, $testRun): void {
     $id = $recordId($value);
     $application = $makeService(ApplicationService::class)->getById($id);
     if ($application === null) {
         throw new DomainException('Application not found.', 404);
     }
 
-    $config = require dirname(__DIR__) . '/config/local.php';
-    $token = $config['github_token'] ?? null;
+    $token = $testRun === false ? ($config['github_token'] ?? null) : null;
     $github = new GitHubReleaseService($token === '' ? null : $token,
         onCall: fn(int $status) => $log->info("github status=$status"));
     $result = $github->latest($application);

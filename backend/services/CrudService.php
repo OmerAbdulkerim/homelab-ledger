@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\BaseDao;
-use InvalidArgumentException;
+use DomainException;
 use PDO;
 use Throwable;
 
@@ -118,10 +118,10 @@ abstract class CrudService
     protected function validateFields(array $data, bool $creating, array $required, array $optional): void
     {
         if ($data === [] || array_diff(array_keys($data), [...$required, ...$optional]) !== []) {
-            throw new InvalidArgumentException('Provide at least one writable field and omit read-only or unknown fields.');
+            throw new DomainException('Provide at least one writable field and omit read-only or unknown fields.', 422);
         }
         if ($creating && ($missing = array_diff($required, array_keys($data))) !== []) {
-            throw new InvalidArgumentException('Required fields: ' . implode(', ', $missing) . '.');
+            throw new DomainException('Required fields: ' . implode(', ', $missing) . '.', 422);
         }
     }
 
@@ -133,10 +133,10 @@ abstract class CrudService
             }
             if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')
                 || mb_strlen($value, 'UTF-8') > $limits[$field]) {
-                throw new InvalidArgumentException("{$field} must be text of at most {$limits[$field]} characters.");
+                throw new DomainException("{$field} must be text of at most {$limits[$field]} characters.", 422);
             }
             if ($nonblank && !$this->hasText($value)) {
-                throw new InvalidArgumentException("{$field} must contain non-whitespace text.");
+                throw new DomainException("{$field} must contain non-whitespace text.", 422);
             }
         }
     }
@@ -154,7 +154,7 @@ abstract class CrudService
             }
             $max = $limits[$field];
             if (!is_int($value) || $value < 1 || $value > $max) {
-                throw new InvalidArgumentException("{$field} must be a whole number between 1 and {$max}.");
+                throw new DomainException("{$field} must be a whole number between 1 and {$max}.", 422);
             }
         }
     }
@@ -167,14 +167,14 @@ abstract class CrudService
         }
         if (!is_string($value) || !preg_match('/\A([1-9]\d{3})-(\d{2})-(\d{2})\z/', $value, $parts)
             || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-            throw new InvalidArgumentException("{$field} must be a valid YYYY-MM-DD date or null.");
+            throw new DomainException("{$field} must be a valid YYYY-MM-DD date or null.", 422);
         }
     }
 
     protected function validateChoice(array $data, string $field, array $choices): void
     {
         if (array_key_exists($field, $data) && !in_array($data[$field], $choices, true)) {
-            throw new InvalidArgumentException("{$field} must be one of: " . implode(', ', $choices) . '.');
+            throw new DomainException("{$field} must be one of: " . implode(', ', $choices) . '.', 422);
         }
     }
 }

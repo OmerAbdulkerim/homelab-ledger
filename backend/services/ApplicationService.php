@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\ApplicationDao;
-use InvalidArgumentException;
+use DomainException;
 use PDO;
 
 final class ApplicationService extends CrudService
@@ -28,7 +28,7 @@ final class ApplicationService extends CrudService
             $owner = $data['github_owner'] ?? $current['github_owner'] ?? '';
             $repo = $data['github_repo'] ?? $current['github_repo'] ?? '';
             if (($owner !== '' || $repo !== '') && !GitHubReleaseService::validRepository($owner, $repo)) {
-                throw new InvalidArgumentException('Provide a valid GitHub owner and repository together, or leave both empty.');
+                throw new DomainException('Provide a valid GitHub owner and repository together, or leave both empty.', 422);
             }
         }
         return $data;

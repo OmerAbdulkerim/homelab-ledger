@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\ServerDao;
-use InvalidArgumentException;
+use DomainException;
 use PDO;
 
 final class ServerService extends CrudService
@@ -34,7 +34,7 @@ final class ServerService extends CrudService
                 ? substr($host, 1, -1) : $host;
             if (filter_var($ip, FILTER_VALIDATE_IP) === false
                 && filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false) {
-                throw new InvalidArgumentException('Hostname must be a valid hostname or IP address.');
+                throw new DomainException('Hostname must be a valid hostname or IP address.', 422);
             }
         }
         return $data;

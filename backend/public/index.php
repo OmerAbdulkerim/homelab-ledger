@@ -1,22 +1,21 @@
 <?php
 declare(strict_types=1);
 
-use flight\Engine;
-use HomelabLedger\Middleware\Access;
-use HomelabLedger\Middleware\RateLimit;
-use HomelabLedger\Service\AuthService;
-use HomelabLedger\Service\TokenService;
-use flight\net\Route;
 use HomelabLedger\Config\Database;
+use HomelabLedger\Middleware\Access;
+use HomelabLedger\Middleware\ErrorHandler;
+use HomelabLedger\Middleware\RateLimit;
+use HomelabLedger\Middleware\RequestLog;
 use HomelabLedger\Service\ApplicationService;
+use HomelabLedger\Service\AuthService;
 use HomelabLedger\Service\CrudService;
 use HomelabLedger\Service\DeploymentService;
 use HomelabLedger\Service\MaintenanceTaskService;
 use HomelabLedger\Service\ServerService;
+use HomelabLedger\Service\TokenService;
 use HomelabLedger\Service\UserService;
-
-use HomelabLedger\Middleware\RequestLog;
-use HomelabLedger\Middleware\ErrorHandler;
+use flight\Engine;
+use flight\net\Route;
 
 ini_set('display_errors', '0');
 $root = dirname(__DIR__, 2);
@@ -128,15 +127,28 @@ $resources = [
     '/api/maintenance-tasks' => MaintenanceTaskService::class,
     '/api/users' => UserService::class,
 ];
-$config = is_file($root . '/backend/config/local.php') ? require $root . '/backend/config/local.php' : [];
-$connection = static function () use (&$testConnection): PDO {
-    return $testConnection ??= Database::connect();
+// Flight installs its exception handler only when start() runs.
+try {
+    $config = is_file($root . '/backend/config/local.php') ? require $root . '/backend/config/local.php' : [];
+    if (!is_array($config)) {
+        throw new RuntimeException('Invalid local configuration.');
+    }
+    $limits = new RateLimit($log->directory, $config['limits'] ?? []);
+} catch (Throwable $error) {
+    (new ErrorHandler($app, $log))($error);
+    exit;
+}
+$pdo = $testConnection;
+$connection = static function () use (&$pdo): PDO {
+    return $pdo ??= Database::connect();
 };
 $auth = static function () use ($connection, $config, $testRun): AuthService {
     $key = $testRun === false ? 'jwt_secret' : 'test_jwt_secret';
+    if ($testRun !== false && ($config[$key] ?? null) === ($config['jwt_secret'] ?? null)) {
+        throw new RuntimeException('Configure separate signing keys.');
+    }
     return new AuthService($connection(), new TokenService($config[$key] ?? ''));
 };
-$limits = new RateLimit($log->directory, $config['limits'] ?? []);
 $access = new Access($app, $auth, $log);
 $makeService = static fn(string $class): CrudService => (new $class($connection()))->forActor($access->actor);
 require dirname(__DIR__) . '/routes/crud.php';
