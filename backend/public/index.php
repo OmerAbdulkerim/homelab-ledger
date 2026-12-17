@@ -11,7 +11,19 @@ use HomelabLedger\Service\MaintenanceTaskService;
 use HomelabLedger\Service\ServerService;
 use HomelabLedger\Service\UserService;
 
-// M3 API preview is loopback-only until M4 adds authentication.
+use HomelabLedger\Middleware\RequestLog;
+use HomelabLedger\Middleware\ErrorHandler;
+
+ini_set('display_errors', '0');
+$root = dirname(__DIR__, 2);
+require $root . '/vendor/autoload.php';
+$testRun = getenv('HOMELAB_API_TEST_RUN', true);
+$isolated = $testRun !== false || getenv('HOMELAB_TEST_LOGS', true) === '1';
+$log = new RequestLog($isolated ? $root . '/test-results/' . hash('sha256', (string) $testRun) : $root . '/backend/logs');
+
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
 if (PHP_SAPI !== 'cli-server'
     || realpath($_SERVER['DOCUMENT_ROOT'] ?? '') !== __DIR__
     || ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1'
@@ -46,14 +58,11 @@ if ($requestBody === false || strlen($requestBody) > $maxRequestBytes) {
 }
 unset($requestBody);
 
-$root = dirname(__DIR__, 2);
-require $root . '/vendor/autoload.php';
-
 $app = new Engine();
+$log->register($app);
+$app->map('error', new ErrorHandler($app, $log));
 $app->set('flight.allow_method_override', false);
-$app->response()->header('Cache-Control', 'no-store')->header('X-Content-Type-Options', 'nosniff');
 
-$testRun = getenv('HOMELAB_API_TEST_RUN', true);
 $requestedTestRun = $_SERVER['HTTP_X_HOMELAB_TEST_RUN'] ?? null;
 $testConnection = null;
 if ($testRun !== false || $requestedTestRun !== null) {
@@ -69,6 +78,7 @@ if ($testRun !== false || $requestedTestRun !== null) {
     try {
         $testConnection = Database::connectForApiTests();
     } catch (Throwable) {
+        $log->error('test database unavailable');
         $app->json(['error' => 'API test database unavailable.'], 503);
         $app->response()->send();
         exit;
@@ -77,35 +87,34 @@ if ($testRun !== false || $requestedTestRun !== null) {
 }
 
 $app->map('notFound', fn() => $app->json(['error' => 'Endpoint not found.'], 404));
-$app->map('methodNotFound', function (Route $route) use ($app): void {
+$app->map('methodNotFound', function (Route $route) use ($app, $log): void {
+    $log->recordRoute($route);
     $app->response()->header('Allow', implode(', ', $route->methods));
     $app->json(['error' => 'Method not allowed.'], 405);
 });
-$app->map('error', function (Throwable $error) use ($app): void {
-    [$status, $message] = match (true) {
-        $error instanceof DomainException => [$error->getCode(), $error->getMessage()],
-        $error instanceof PDOException => match ($error->errorInfo[1] ?? null) {
-            1062 => [409, 'A record with the same unique fields already exists.'],
-            1217, 1451 => [409, 'Remove the related records before deleting this record.'],
-            1216, 1452 => [422, 'A referenced record does not exist.'],
-            1205, 1213 => [409, 'A concurrent change interrupted this request. Try again.'],
-            default => [500, 'An internal error occurred.'],
-        },
-        default => [500, 'An internal error occurred.'],
-    };
-    $app->json(['error' => $message], $status);
-    $app->response()->send();
-});
-
-foreach ([
+$assets = [
+    '/' => ['text/html; charset=utf-8', $root . '/index.html'],
     '/docs' => ['text/html; charset=utf-8', $root . '/docs/swagger.html'],
     '/openapi.json' => ['application/json', $root . '/docs/openapi.json'],
     '/swagger-ui.css' => ['text/css', $root . '/node_modules/swagger-ui-dist/swagger-ui.css'],
     '/swagger-ui-bundle.js' => ['text/javascript', $root . '/node_modules/swagger-ui-dist/swagger-ui-bundle.js'],
-] as $url => [$type, $file]) {
-    $app->route('GET ' . $url, function () use ($app, $type, $file): void {
-        $app->response()->header('Content-Type', $type)->write(file_get_contents($file));
-    });
+];
+$types = ['js' => 'text/javascript', 'mjs' => 'text/javascript', 'css' => 'text/css',
+    'svg' => 'image/svg+xml', 'html' => 'text/html; charset=utf-8'];
+// Match the literal request path before giving Flight a route pattern.
+$path = explode('?', $_SERVER['REQUEST_URI'] ?? '', 2)[0];
+$frontend = preg_match('~\A/frontend/(?:css/[\w-]+\.css|assets/[\w-]+\.svg|js/(?:(?:models|controllers|views|services)/)?[\w-]+\.js|views/[\w-]+\.html)\z~', $path);
+$harness = $testRun !== false && in_array($path, ['/tests/templates.html', '/tests/templates.mjs', '/tests/fixtures.mjs'], true);
+if ($frontend || $harness) {
+    $assets[$path] = [$types[pathinfo($path, PATHINFO_EXTENSION)], $root . $path];
+}
+if (isset($assets[$path])) {
+    [$type, $file] = $assets[$path];
+    if (is_file($file) && realpath($file) === $file) {
+        $app->route('GET ' . $path, function () use ($app, $type, $file): void {
+            $app->response()->header('Content-Type', $type)->write(file_get_contents($file));
+        });
+    }
 }
 
 $resources = [

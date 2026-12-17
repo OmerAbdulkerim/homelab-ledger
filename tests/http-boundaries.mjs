@@ -13,6 +13,7 @@ const port = listener.address().port;
 await new Promise((resolve) => listener.close(resolve));
 const env = { ...process.env };
 delete env.HOMELAB_API_TEST_RUN;
+env.HOMELAB_TEST_LOGS = '1';
 const server = spawn(
   'php',
   [
@@ -69,6 +70,7 @@ function send(body, chunked) {
         response.on('end', () =>
           resolve({
             status: response.statusCode,
+            headers: response.headers,
             type: response.headers['content-type'],
             body: Buffer.concat(chunks).toString(),
           }),
@@ -83,10 +85,27 @@ function send(body, chunked) {
 
 try {
   await ready();
+  const origin = 'http://127.0.0.1:' + port;
+  for (const method of ['GET', 'HEAD']) {
+    const asset = await fetch(origin + '/frontend/css/app.css?v=1', { method });
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get('content-type'), /^text\/css/);
+    assert.equal((await asset.text()).length === 0, method === 'HEAD');
+  }
+  for (const path of [
+    '/openapiXjson',
+    '/OpenAPI.json',
+    '/docs/',
+    '/tests/templates.html',
+  ]) {
+    assert.equal((await fetch(origin + path)).status, 404, path);
+  }
   for (const chunked of [false, true]) {
     for (const bytes of [limit - 1, limit, limit + 1]) {
       const response = await send(' '.repeat(bytes - 2) + '{}', chunked);
       assert.equal(response.status, bytes > limit ? 413 : 404);
+      assert.equal(response.headers['cache-control'], 'no-store');
+      assert.equal(response.headers['x-content-type-options'], 'nosniff');
       assert.match(response.type, /^application\/json/);
       assert.equal(typeof JSON.parse(response.body).error, 'string');
     }
