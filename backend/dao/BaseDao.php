@@ -53,9 +53,16 @@ abstract class BaseDao
     {
         $this->validateId($id);
         $this->validateData($data);
+        // Compare before assigning. Binary equality detects case-only and trailing-space edits.
+        $same = array_map(fn(string $column): string => "BINARY `{$column}` <=> BINARY :old_{$column}", array_keys($data));
+        $bindings = $data;
+        foreach ($data as $column => $value) {
+            $bindings['old_' . $column] = $value;
+        }
         $assignments = array_map(fn(string $column): string => "`{$column}` = :{$column}", array_keys($data));
+        array_unshift($assignments, 'row_version = row_version + (NOT (' . implode(' AND ', $same) . '))');
         $statement = $this->pdo->prepare('UPDATE `' . static::TABLE . '` SET ' . implode(', ', $assignments) . ' WHERE id = :id');
-        $statement->execute([...$data, 'id' => $id]);
+        $statement->execute([...$bindings, 'id' => $id]);
         return $this->getById($id);
     }
 

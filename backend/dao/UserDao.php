@@ -11,7 +11,7 @@ require_once __DIR__ . '/BaseDao.php';
 final class UserDao extends BaseDao
 {
     protected const TABLE = 'users';
-    protected const COLUMNS = ['name', 'email', 'password_hash', 'role'];
+    protected const COLUMNS = ['name', 'email', 'password_hash', 'role', 'token_version', 'must_change_password'];
 
     // Internal credential lookup. Services remove password_hash from API responses.
     public function getByEmail(string $email): ?array

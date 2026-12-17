@@ -1,10 +1,10 @@
--- Homelab Ledger M2: MySQL 8.0.16+ (enforced CHECK constraints), InnoDB.
+-- Homelab Ledger M4: MySQL 8.0.16+ (enforced CHECK constraints), InnoDB.
 -- Exported locally with mysqldump 8.0.46 from the verified sample database.
 -- Import into an EMPTY database selected by the client. No DROP/CREATE DATABASE.
 -- Hosts, addresses, versions and tasks are synthetic examples.
 -- Demo passwords: ledger-admin / ledger-user; users stores only PHP password hashes.
 -- Record timestamps and completed_at are UTC.
--- Frontend maintenance maps to SQL maintenance_tasks in M4.
+-- Frontend maintenance maps to SQL maintenance_tasks.
 -- Optional server specifications are manual inventory, not measured utilization.
 -- Required text rejects ICU whitespace and U+FEFF-only values without rewriting input.
 
@@ -159,3 +159,13 @@ INSERT INTO `users` (`id`, `name`, `email`, `password_hash`, `role`) VALUES (2,'
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Apply the M4 defaults after the original sample rows.
+ALTER TABLE servers ADD row_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (row_version >= 1);
+ALTER TABLE applications ADD row_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (row_version >= 1);
+ALTER TABLE deployments ADD row_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (row_version >= 1);
+ALTER TABLE maintenance_tasks ADD row_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (row_version >= 1);
+ALTER TABLE users
+  ADD row_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (row_version >= 1),
+  ADD token_version INT UNSIGNED NOT NULL DEFAULT 1 CHECK (token_version >= 1),
+  ADD must_change_password BOOLEAN NOT NULL DEFAULT FALSE CHECK (must_change_password IN (0, 1));

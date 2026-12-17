@@ -41,7 +41,7 @@ final class UserService extends CrudService
     protected function present(?array $row): ?array
     {
         if ($row !== null) {
-            unset($row['password_hash']);
+            unset($row['password_hash'], $row['token_version']);
         }
         return $row;
     }
