@@ -1,4 +1,4 @@
-# Entity model — M2
+# Entity model — M4
 
 Implemented by [database/homelab-ledger.sql](../database/homelab-ledger.sql).
 
@@ -11,13 +11,17 @@ erDiagram
     DEPLOYMENTS o|--o{ MAINTENANCE_TASKS : targets
     USERS {
         int id PK
+        int row_version
         string name
         string email UK
         string password_hash
         enum role
+        int token_version
+        boolean must_change_password
     }
     SERVERS {
         int id PK
+        int row_version
         string name
         string hostname
         string purpose
@@ -33,6 +37,7 @@ erDiagram
     }
     APPLICATIONS {
         int id PK
+        int row_version
         string name
         text description
         string github_owner
@@ -41,6 +46,7 @@ erDiagram
     }
     DEPLOYMENTS {
         int id PK
+        int row_version
         int application_id FK
         int server_id FK
         string label
@@ -54,6 +60,7 @@ erDiagram
     }
     MAINTENANCE_TASKS {
         int id PK
+        int row_version
         int server_id FK
         int deployment_id FK
         int assigned_user_id FK
@@ -66,12 +73,12 @@ erDiagram
     }
 ```
 
-- All five entities have CRUD in the M3 loopback API and the M1 mock UI.
+- The SPA manages all five entities through the authenticated loopback API.
 - Exactly one task target is required: server_id XOR deployment_id. The ERD's
   optional target edges express each column's nullability, not a targetless task.
 - Each deployment has one application and server. Multiple instances on the same
   server are allowed; a label identifies the instance. The SQL unique key is
-  (application_id, server_id, label), reflected in M1 service validation.
+  (application_id, server_id, label), enforced on writes.
 - Emails are unique. Roles: admin, user. Deployment statuses are manually recorded
   running, stopped, or planned, never measured health. Task states: open,
   in_progress, completed. Completed tasks include completion time and outcome.
@@ -79,12 +86,13 @@ erDiagram
   data is external/cache data, not a sixth CRUD entity.
 - Foreign keys restrict deletion of servers/applications with deployments and
   server/deployment targets with task history. Deleting a user sets task
-  assignments to NULL. The M3 user service protects the last admin. Active
-  account protection requires the authenticated actor in M4.
+  assignments to NULL. The user service increments task versions while clearing
+  assignments in the deletion transaction. It protects the last admin and
+  blocks self-deletion and self-demotion.
 - Enforced MySQL CHECK constraints require exactly one task target, a nonblank
   outcome and completion time for completed tasks, an installed version for
   non-planned deployments, and both GitHub fields or neither. Non-completed tasks
-  have a NULL completion time. M3 services validate these rules before writing
+  have a NULL completion time. PHP services validate these rules before writing
   and manage task completion times in UTC.
 - No dedicated deployment history table in the first version. Completed tasks
   retain maintenance outcomes; current version updates are not an audit trail.
@@ -119,7 +127,7 @@ erDiagram
 - cpu_cores is a nullable SMALLINT UNSIGNED (1–65,535). ram_mib and storage_gib
   are nullable INT UNSIGNED values (1–4,294,967,295), recording whole MiB and GiB
   respectively: 32 GiB of RAM is 32,768 MiB. Zero is not a substitute for unknown.
-  M3 services validate numeric formats before MySQL can coerce them.
+  PHP services validate numeric formats before MySQL can coerce them.
 - Servers and deployments have created_at and updated_at as UTC DATETIME(6).
   MySQL CURRENT_TIMESTAMP(6) defaults populate both on insertion; ON UPDATE changes
   updated_at only when stored values change. No-op updates preserve both times.
@@ -131,9 +139,16 @@ erDiagram
 - `users.role` defaults to `user`. Sample passwords are PHP password_hash() output;
   no infrastructure credentials or GitHub release cache is stored in these tables.
 - The frontend calls tasks `maintenance`; the database table is `maintenance_tasks`.
-  The M4 service adapter will map names, empty dates to NULL and completion dates
-  between JavaScript ISO strings and UTC SQL DATETIME values. It must also map
-  cleared optional specification inputs to NULL and retain the documented units.
-- M3 services validate URL, hostname, email and GitHub identifier syntax. The
-  user service hashes passwords and excludes credential fields from API
-  responses. Authentication and permissions arrive in M4.
+  The frontend service maps this to the maintenance-tasks endpoint, sends null
+  for cleared optional dates and specifications, and displays recorded UTC times.
+- MySQL enforces positive row_version and token_version values and restricts
+  must_change_password to 0 or 1 on both fresh and upgraded installations.
+- Each row_version starts at 1. A changed DAO update increments it once.
+  The service compares the client version under a row lock for PATCH and DELETE.
+  Stale edits return 409. No-op saves retain versions and timestamps.
+- Each token_version starts at 1. Password, email and role changes and global
+  logout increment it. Authentication compares the signed version with the
+  current database row. User JSON excludes the hash and token counter.
+  Admin-created and reset accounts must change their temporary password.
+- Apply [the one-time upgrade](../database/migrate-m3-to-m4.sql) only to an M3
+  schema. The full empty-database import already includes these changes.

@@ -8,7 +8,7 @@ web
 ## Stack
 HTML, CSS and JavaScript SPA. PHP with FlightPHP, MySQL and PDO for the backend.
 Backend: routes → services → DAO → database. Frontend requests belong in services.
-M1 uses in-memory sample data; backend integration is scheduled for M2–M4.
+M4 loads authorized records from MySQL through the FlightPHP API.
 
 ## Users
 An admin maintaining a personal homelab and regular users who read inventory and
@@ -29,8 +29,8 @@ a deployment, updating its details or completing a maintenance task.
 - MySQL server records include optional OS/version, CPU model/core count, RAM
   (MiB) and storage (GiB). These are manually recorded specifications, not measured
   utilization. Servers and deployments have database-managed creation/update times.
-  These M2 fields reach the frontend during M4 integration.
-- GitHub release information will appear beside installed versions. Different
+  These fields are visible in the connected SPA.
+- GitHub release information appears beside installed versions. Different
   version strings alone do not establish whether an update is needed.
 - Admins manage all records; regular users read inventory, create tasks, edit
   assigned tasks and manage their profiles.
@@ -40,8 +40,10 @@ a deployment, updating its details or completing a maintenance task.
   Only the course reviewer merges milestone branches.
 
 ## Brand Commitments
-Plain language and a readable inventory interface. The selected Service binder
-layout uses top navigation and a list/detail view. Tokens are in DESIGN.md.
+Homelab Ledger uses the Cal.com design reference for white surfaces, black
+actions, Cal Sans headings and Inter controls. Top navigation and two panes keep
+inventory and related maintenance together. Small screens show one pane at a
+time. Use plain language and the tokens in [DESIGN.md](DESIGN.md).
 
 ## Evidence on Hand
 Requirements come from the project handover and original course PDF. No personal
@@ -51,5 +53,5 @@ Generated mockups are design references, not evidence of running infrastructure.
 ## Product Principles
 - Make inventory lookup and maintenance straightforward.
 - Keep recorded status separate from live health and GitHub releases.
-- Enforce permissions in the backend when it is added.
+- Enforce permissions in FlightPHP middleware and services.
 - Keep AI assistance, test results and submission status accurate.
