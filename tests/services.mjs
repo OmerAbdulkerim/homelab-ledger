@@ -96,6 +96,13 @@ assert.deepEqual(
 );
 assert.throws(() => ledger.payload('servers', { ram_mib: '0' }));
 assert.deepEqual(
+  ledger.payload('servers', { cpu_cores: '65535', ram_mib: '65536' }),
+  { cpu_cores: 65535, ram_mib: 65536 },
+);
+assert.throws(() => ledger.payload('servers', { cpu_cores: '65536' }), {
+  field: 'cpu_cores',
+});
+assert.deepEqual(
   ledger.payload('maintenance', {
     target: 'server:1',
     due_on: '',
@@ -191,11 +198,16 @@ try {
   Date.now = now;
 }
 reply = () => Response.json({ error: 'denied' }, { status: 403 });
+assert.deepEqual(await getUpstream(app, true), {
+  state: 'unavailable',
+  message: 'denied',
+});
 await assert.rejects(ledger.remove('servers', { id: 1, row_version: 2 }), {
   status: 403,
   expired: false,
 });
 reply = () => Response.json({ error: 'signed out' }, { status: 401 });
+await assert.rejects(getUpstream(app, true), { expired: true });
 await assert.rejects(auth.verify(), { expired: true });
 auth.logout();
 assert.equal(ledger.snapshot(), null);

@@ -31,8 +31,10 @@ export async function getUpstream(application, force = false) {
     })
     .catch((error) => {
       if (cache.get(id) === entry) cache.delete(id);
-      if (error.expired || error.status === 403 || error.name === 'AbortError')
-        throw error;
+      if (error.expired || error.name === 'AbortError') throw error;
+      // Refreshing the workspace on a denied lookup would trigger it again.
+      if (error.status === 403)
+        return { state: 'unavailable', message: error.message };
       return {
         state: error.state || 'unavailable',
         message: error.state

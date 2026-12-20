@@ -668,12 +668,20 @@ async function feedback() {
   let release;
   const gate = new Promise((resolve) => (release = resolve));
   let failLogin = false;
+  let releaseRequests = 0;
   const { page, find, go } = await workspace(
     'user',
     data,
     async (route, path) => {
       if (path.endsWith('/release')) {
         await gate;
+        if (++releaseRequests > 1) {
+          await route.fulfill({
+            status: 403,
+            json: { error: 'Release access denied.' },
+          });
+          return true;
+        }
         await route.fulfill({
           json: {
             state: 'available',
@@ -699,6 +707,15 @@ async function feedback() {
   release();
   await expect(find('.release-link')).toBeVisible();
   assert.equal((await retry.boundingBox()).y, top);
+  await retry.click();
+  await expect(find('[data-upstream-result]')).toContainText(
+    'Release access denied.',
+  );
+  await expect(find('[data-upstream-result]')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  assert.equal(releaseRequests, 2);
   await find('.account-menu summary').click();
   await find('[data-action=logout]').click();
   failLogin = true;
