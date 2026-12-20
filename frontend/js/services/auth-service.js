@@ -1,6 +1,6 @@
 import { store } from '../models/store.js';
 import { request, setSession, token } from './api-service.js';
-import { required, email, password } from '../models/validation.js';
+import { required, email, password, fieldError } from '../models/validation.js';
 
 export const currentUser = () => store.user;
 export function expiry() {
@@ -22,7 +22,7 @@ export async function verify(isCurrent = () => true) {
 }
 function checkedPassword(input) {
   if (input.password !== input.confirm_password)
-    throw new Error('Passwords must match.');
+    throw fieldError('confirm_password', 'Passwords must match.');
   return password(input.password);
 }
 async function signIn(action, data) {
@@ -61,7 +61,10 @@ export async function updateAccount(input, original) {
     throw new Error('Change a profile field before saving.');
   if (data.password || data.email) {
     if (!input.current_password)
-      throw new Error('Enter your current password to confirm this change.');
+      throw fieldError(
+        'current_password',
+        'Enter your current password to confirm this change.',
+      );
     data.current_password = input.current_password;
   }
   store.user = await request('/api/auth/me', {

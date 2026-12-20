@@ -136,7 +136,7 @@ entities.maintenance = {
       adminOnly: true,
       options: (data) => [
         ['', 'Unassigned'],
-        ...data.users.map((row) => [row.id, row.name]),
+        ...data.users.map((row) => [row.id, row.name + ' · ' + row.email]),
       ],
     },
     {
@@ -186,7 +186,8 @@ entities.users = {
       requiredOnCreate: true,
       min: 8,
       max: 72,
-      hint: 'The user must choose a new password at next login. Leave blank to keep the existing password when editing.',
+      hint: 'Leave blank to keep the existing password. A new password must be changed at next login.',
+      createHint: 'The user must choose a new password at next login.',
     },
     {
       name: 'current_password',

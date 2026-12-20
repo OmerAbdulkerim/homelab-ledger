@@ -78,6 +78,7 @@ export async function request(
       {
         status: response.status,
         code: body.code,
+        field: body.field,
         state: body.state,
         offline: response.status >= 500,
         expired: !anonymous && response.status === 401,

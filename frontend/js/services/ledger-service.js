@@ -1,6 +1,12 @@
 import { store } from '../models/store.js';
 import { request } from './api-service.js';
-import { required, httpUrl, email, password } from '../models/validation.js';
+import {
+  fieldError,
+  required,
+  httpUrl,
+  email,
+  password,
+} from '../models/validation.js';
 import { entities } from '../models/entities.js';
 
 function path(entity, id) {
@@ -55,9 +61,12 @@ export async function refresh(isCurrent = () => true) {
   store.data = data;
 }
 
-function positive(value, label) {
-  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 4294967295)
-    throw new Error('Enter a positive whole number for ' + label + '.');
+function positive(value, label, field, max = 4294967295) {
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max)
+    throw fieldError(
+      field,
+      `Enter a whole number from 1 to ${max} for ${label}.`,
+    );
   return Number(value);
 }
 
@@ -69,8 +78,8 @@ export function payload(entity, input, original) {
     let value = input[key];
     if (key === 'target') {
       const match = /^(server|deployment):(\d+)$/.exec(value);
-      if (!match) throw new Error('Choose a task target.');
-      const id = positive(match[2], 'target');
+      if (!match) throw fieldError('target', 'Choose a task target.');
+      const id = positive(match[2], 'target', 'target');
       if (!original || original[match[1] + '_id'] !== id) {
         data.server_id = match[1] === 'server' ? id : null;
         data.deployment_id = match[1] === 'deployment' ? id : null;
@@ -79,9 +88,11 @@ export function payload(entity, input, original) {
     }
     if (key === 'current_password') continue;
     if (key === 'password' && original && !value) continue;
-    if (field.required) value = required(value, field.label, field.max ?? 5000);
+    if (field.required)
+      value = required(value, field.label, field.max ?? 5000, key);
     if (key.endsWith('_id') || field.type === 'number')
-      value = value === '' ? null : positive(value, field.label);
+      value =
+        value === '' ? null : positive(value, field.label, key, field.max);
     if (field.type === 'date' || field.nullable)
       value = value === '' ? null : value;
     if (key === 'url') value = httpUrl(value);
@@ -96,7 +107,10 @@ export function payload(entity, input, original) {
     (!original || data.role || data.email || data.password)
   ) {
     if (!input.current_password)
-      throw new Error('Confirm your current administrator password.');
+      throw fieldError(
+        'current_password',
+        'Confirm your current administrator password.',
+      );
     data.current_password = input.current_password;
   }
   if (
