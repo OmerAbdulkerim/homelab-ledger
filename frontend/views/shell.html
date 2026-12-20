@@ -1,13 +1,21 @@
 <template id="shell-view">
   <header class="app-header">
-    <a class="brand" href="#/overview">Homelab Ledger</a>
+    <a class="brand" href="#/overview" aria-label="Homelab Ledger"><span>Homelab Ledger</span></a>
+    <button class="section-menu" aria-expanded="false" aria-controls="workspace-links"><span data-icon="menu"></span><span data-section></span></button>
+    <nav id="workspace-links" class="section-nav" aria-label="Main navigation"></nav>
     <div class="account-actions">
       <button class="icon-button" data-action="refresh" aria-label="Refresh workspace" title="Refresh workspace"><span data-icon="refresh"></span></button>
-      <a href="#/account"><span data-user-name></span> <span class="muted" data-user-role></span></a>
-      <button class="icon-button" data-action="logout" aria-label="Log out"><span data-icon="logout"></span></button>
+      <button class="button workspace-search" data-action="search" aria-haspopup="dialog" aria-label="Search workspace" aria-keyshortcuts="Control+k Meta+k"><span data-icon="search"></span><kbd>Ctrl K</kbd></button>
+      <details class="account-menu">
+        <summary aria-label="Account menu"><span class="avatar" aria-hidden="true"></span></summary>
+        <div class="account-panel">
+          <div><strong data-user-name></strong><span class="muted" data-user-role></span></div>
+          <a href="#/account"><span data-icon="account"></span>Your account</a>
+          <button data-action="logout"><span data-icon="logout"></span>Log out</button>
+        </div>
+      </details>
     </div>
   </header>
-  <nav class="section-nav" aria-label="Main navigation"></nav>
   <div class="workspace-alert" data-offline role="alert" hidden>Connection lost. Showing the last loaded records. Changes are disabled. <button class="text-button" data-action="refresh">Retry connection</button></div>
   <div class="workspace-alert" data-expiring role="alert" hidden>Your session expires in less than five minutes. <button class="text-button" data-action="reauth">Sign in again</button></div>
   <main id="main" tabindex="-1"></main>
@@ -20,22 +28,12 @@
 <template id="auth-shell">
   <main id="main" class="auth-page" tabindex="-1">
     <a class="brand" href="#/login">Homelab Ledger</a>
-    <div class="auth-layout">
-      <section class="auth-intro">
-        <h1>Homelab<br>inventory</h1>
-        <p>Track servers, installed applications, and maintenance tasks.</p>
-        <dl class="auth-index">
-          <div><dt>Inventory</dt><dd>Servers and applications.</dd></div>
-          <div><dt>Deployments</dt><dd>Installed versions and URLs.</dd></div>
-          <div><dt>Maintenance</dt><dd>Tasks, assignees, and outcomes.</dd></div>
-        </dl>
-      </section>
-    </div>
+    <div class="auth-layout"></div>
   </main>
 </template>
 
 <template id="loading-workspace">
-  <main id="main" class="page-content" tabindex="-1"><p role="status">Loading your workspace…</p>
+  <main id="main" class="page-content" tabindex="-1"><p role="status" aria-label="Loading your workspace" class="workspace-placeholder"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></p>
     <button class="button" data-action="refresh" hidden>Retry connection</button>
     <button class="text-button" data-action="logout" hidden>Log out</button>
   </main>
@@ -60,7 +58,15 @@
   </section>
 </template>
 
-<template id="text-note"><p class="inline-note"></p></template>
 <template id="paragraph"><p></p></template>
-<template id="loading-text"><p class="muted">Loading release…</p></template>
+<template id="search-dialog">
+  <dialog class="search-dialog" aria-label="Search workspace">
+    <div class="search-bar"><span data-icon="search"></span>
+      <input type="search" aria-label="Search records" placeholder="Search workspace…" autofocus autocomplete="off">
+      <button class="icon-button" aria-label="Close search" data-action="close-search"><span data-icon="close"></span></button>
+    </div>
+    <div class="search-results"></div>
+    <p class="muted" role="status"></p>
+  </dialog>
+</template>
 <template id="status-badge"><span class="status-badge"></span></template>

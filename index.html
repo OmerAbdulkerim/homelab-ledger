@@ -4,9 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Homelab Ledger — a personal inventory of servers, applications, deployments and maintenance.">
-  <meta name="theme-color" content="#f8f9f6">
+  <meta name="theme-color" content="#ffffff">
   <title>Homelab Ledger</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Homelab Ledger">
+  <meta property="og:description" content="Track servers, self-hosted applications, deployments and maintenance in one workspace.">
+  <meta property="og:image" content="/frontend/assets/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Homelab Ledger showing example maintenance tasks alongside servers and installed versions.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Homelab Ledger">
+  <meta name="twitter:description" content="Track servers, self-hosted applications, deployments and maintenance in one workspace.">
+  <meta name="twitter:image" content="/frontend/assets/preview.png">
+  <meta name="twitter:image:alt" content="Homelab Ledger showing example maintenance tasks alongside servers and installed versions.">
   <link rel="icon" href="frontend/assets/mark.svg" type="image/svg+xml">
+  <link rel="modulepreload" href="frontend/js/services/template-service.js">
+  <link rel="modulepreload" href="frontend/js/services/api-service.js">
+  <link rel="modulepreload" href="frontend/js/views/ui.js">
+  <link rel="preload" as="font" type="font/woff2" href="frontend/assets/fonts/cal-sans.woff2" crossorigin>
   <link rel="stylesheet" href="frontend/css/app.css">
   <script type="module" src="frontend/js/app.js"></script>
 </head>
@@ -14,8 +30,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <div id="app" aria-busy="true">
     <main id="main" class="page-content" data-startup-state tabindex="-1">
-      <h1>Homelab Ledger</h1>
-      <p data-loading>Loading your workspace…</p>
+      <p data-loading role="status" aria-label="Loading your workspace" class="workspace-placeholder"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></p>
       <p class="form-error" role="alert" hidden>The view templates could not be loaded. Check that the local server is running, then retry.</p>
       <button id="retry-templates" class="button" type="button" hidden>Retry loading views</button>
     </main>

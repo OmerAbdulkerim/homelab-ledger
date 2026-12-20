@@ -2,12 +2,23 @@
   <div class="workspace">
     <aside class="record-index">
       <div class="index-title"><h1></h1><a class="button primary" data-add><span data-icon="plus"></span><span data-label></span></a></div>
-      <label class="search-field"><span data-icon="search"></span><input type="search"></label>
+      <div class="index-search"><label class="search-field"><span data-icon="search"></span><input type="search"></label>
+        <button class="button filter-toggle" data-action="toggle-filters" aria-expanded="false" aria-controls="index-options">Filters</button>
+      </div>
+      <div id="index-options">
+        <div class="detail-tabs task-filters" role="group" aria-label="Task view">
+          <button data-action="task-filter" data-scope="all" aria-pressed="true">All</button>
+          <button data-action="task-filter" data-scope="mine" aria-pressed="false">Mine</button>
+          <button data-action="task-filter" data-scope="overdue" aria-pressed="false">Overdue</button>
+          <button data-action="task-filter" data-scope="completed" aria-pressed="false">Completed</button>
+        </div>
+        <label class="index-filter"><select name="status_filter" aria-label="Filter by status"><option value="">All statuses</option></select></label>
+        <button class="text-button" data-action="clear-search" hidden>Clear filters</button>
+      </div>
       <div class="record-list"></div>
-      <label class="index-filter"><span>Filter by status</span><select name="status_filter" aria-label="Filter by status"><option value="">All statuses</option></select></label>
     </aside>
     <article class="record-detail">
-      <a class="back-to-list"><span data-icon="back"></span><span data-label></span></a>
+      <a class="back-to-list"><span data-icon="back"></span><span><span data-label></span><span data-destination></span></span></a>
     </article>
   </div>
 </template>
@@ -23,7 +34,6 @@
 <template id="empty-search">
   <div class="empty-state">
     <h3>No matching records</h3><p>Try a different search, or clear the filters.</p>
-    <button class="button" data-action="clear-search">Clear filters</button>
   </div>
 </template>
 

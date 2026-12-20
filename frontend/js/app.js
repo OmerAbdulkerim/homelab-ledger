@@ -7,6 +7,27 @@ const retry = document.querySelector('#retry-templates');
 const error = startup.querySelector('[role="alert"]');
 const loading = startup.querySelector('[data-loading]');
 
+document.querySelector('.skip-link').addEventListener('click', (event) => {
+  event.preventDefault();
+  const main = document.querySelector('#main');
+  main?.classList.add('skip-target');
+  main?.focus();
+});
+document.addEventListener(
+  'pointerdown',
+  () => {
+    document.documentElement.dataset.pointer = '';
+  },
+  true,
+);
+document.addEventListener(
+  'keydown',
+  () => {
+    delete document.documentElement.dataset.pointer;
+  },
+  true,
+);
+
 async function boot() {
   app.setAttribute('aria-busy', 'true');
   error.hidden = true;

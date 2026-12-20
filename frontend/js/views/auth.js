@@ -21,11 +21,11 @@ export function accountView(user) {
     text(
       page,
       '.page-intro',
-      'Choose a new password to access the workspace. Then log in again.',
+      'All three fields are required. After changing your password, log in again.',
     );
-    page
-      .querySelectorAll('[name=name],[name=email]')
-      .forEach((input) => input.closest('label').remove());
+    page.querySelector('.profile-fields').remove();
+    page.querySelector('.sessions').remove();
+    text(page, '[type=submit]', 'Change password');
     page.querySelectorAll('input').forEach((input) => (input.required = true));
     page.querySelector('a').remove();
   }

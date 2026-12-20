@@ -1,5 +1,9 @@
 import { cloneTemplate } from '../services/template-service.js';
 const paths = {
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  forward: 'M4 12h16m-7-7 7 7-7 7',
+  play: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8l6 4-6 4Z',
+  layers: 'm2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5',
   refresh: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
   overview: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
   servers: 'M3 3h18v7H3ZM3 14h18v7H3ZM7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6',
@@ -54,6 +58,16 @@ export function view(id) {
 export function element(id) {
   return view(id).firstElementChild;
 }
+export function animateOnce(node, className) {
+  if (!node || !matchMedia('(prefers-reduced-motion: no-preference)').matches)
+    return;
+  node.classList.add(className);
+  const effects = node.getAnimations().filter((effect) => effect.animationName);
+  Promise.allSettled(effects.map((effect) => effect.finished)).then(() =>
+    node.classList.remove(className),
+  );
+}
+
 export function nodes(...children) {
   const fragment = document.createDocumentFragment();
   fragment.append(
@@ -63,6 +77,33 @@ export function nodes(...children) {
 }
 export function text(root, selector, value) {
   root.querySelector(selector).textContent = value ?? '';
+}
+
+const timestamp = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZone: 'UTC',
+  timeZoneName: 'short',
+});
+export function timeLabel(value) {
+  return timestamp.format(
+    new Date(
+      typeof value === 'string' && value.includes(' ')
+        ? value.replace(' ', 'T') + 'Z'
+        : value,
+    ),
+  );
+}
+
+export function versionValue(version, fallback = 'Not recorded') {
+  if (!version) return fallback;
+  const value = document.createElement('code');
+  value.textContent = version;
+  return value;
 }
 
 export function link(href, label, external = false) {
@@ -98,25 +139,33 @@ export const sections = [
   ['maintenance', 'Maintenance'],
   ['users', 'Users'],
 ];
-export function shell(user, section, content) {
+export function shell(user, section, content, destinations = new Map()) {
   const root = view('shell-view');
   text(root, '[data-user-name]', user.name);
-  text(
-    root,
-    '[data-user-role]',
-    `/ ${user.role === 'admin' ? 'Admin' : 'User'}`,
-  );
+  text(root, '.avatar', Array.from(user.name.trim())[0]?.toUpperCase());
+  text(root, '[data-user-role]', user.role === 'admin' ? 'Admin' : 'User');
   const nav = root.querySelector('.section-nav');
   for (const [key, label] of sections) {
     if (key === 'users' && user.role !== 'admin') continue;
     const item = element('nav-item');
-    item.href = `#/${key}`;
+    item.href = destinations.get(key) || `#/${key}`;
     item.querySelector('[data-icon]').replaceWith(icon(key));
     text(item, '[data-label]', label);
-    if (section === key) item.setAttribute('aria-current', 'page');
+    if ((section || 'overview') === key)
+      item.setAttribute('aria-current', 'page');
     nav.append(item);
   }
-  if (user.must_change_password) nav.remove();
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) text(root, 'kbd', '⌘ K');
+  const toggle = root.querySelector('.section-menu');
+  const label =
+    nav.querySelector('[aria-current]')?.textContent.trim() || 'Menu';
+  text(toggle, '[data-section]', label);
+  toggle.setAttribute('aria-label', label + ' · Main navigation');
+  if (user.must_change_password) {
+    toggle.remove();
+    nav.remove();
+    root.querySelector('.workspace-search').remove();
+  }
   root.querySelector('main').append(content);
   return root;
 }

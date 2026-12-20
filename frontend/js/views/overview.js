@@ -1,13 +1,18 @@
-import { element, text } from './ui.js';
-import { dateLabel, recordName, taskTarget } from './inventory.js';
+import { element, icon, text, versionValue } from './ui.js';
+import {
+  dateLabel,
+  dueLabel,
+  recordName,
+  taskTarget,
+  todayInSarajevo,
+  isOverdue,
+} from './inventory.js';
 
 export function overviewView(data, user) {
   const pending = data.maintenance
     .filter((task) => task.status !== 'completed')
     .sort((a, b) => (a.due_on || '9999').localeCompare(b.due_on || '9999'));
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Sarajevo',
-  }).format(new Date());
+  const today = todayInSarajevo();
   const names = new Map(data.users.map((row) => [row.id, row.name]));
   const byServer = new Map();
   for (const deployment of data.deployments) {
@@ -22,12 +27,12 @@ export function overviewView(data, user) {
     `${data.servers.length} servers · ${data.applications.length} applications · ${data.deployments.length} deployments`,
   );
   const work = page.querySelector('[data-maintenance]');
+  if (!data.servers.length && !data.deployments.length)
+    page.querySelector('.overview-heading .button').remove();
   const admin = user.role === 'admin';
   const mine = (task) => task.assigned_user_id === user.id;
   const assigned = admin ? pending : pending.filter(mine);
-  const late = assigned.filter(
-    (task) => task.due_on && task.due_on < today,
-  ).length;
+  const late = assigned.filter((task) => isOverdue(task, today)).length;
   const unassigned = pending.filter((task) => !task.assigned_user_id).length;
   if (!admin) {
     page.querySelector('[data-add-server]').remove();
@@ -38,17 +43,23 @@ export function overviewView(data, user) {
     '[data-task-summary]',
     admin
       ? [
-          pending.length + ' pending',
+          pending.filter(mine).length + ' assigned to me',
           late + ' overdue',
           unassigned + ' unassigned',
         ].join(' · ')
       : [assigned.length + ' assigned to me', late + ' overdue'].join(' · '),
   );
-  function appendWork(rows) {
+  function appendWork(rows, label) {
     if (!rows.length) return;
+    const heading = element('work-group');
+    heading.textContent = label;
+    work.append(heading);
     const list = element('work-list');
     rows.forEach((task) => {
       const item = element('work-item');
+      item
+        .querySelector('.task-info')
+        .prepend(icon(task.deployment_id ? 'deployments' : 'servers'));
       const title = item.querySelector('.task-title');
       title.href = `#/maintenance/${task.id}`;
       title.textContent = task.title;
@@ -56,23 +67,51 @@ export function overviewView(data, user) {
         .querySelector('.task-context')
         .append(
           taskTarget(task, data),
-          ` · ${names.get(task.assigned_user_id) || 'Unassigned'}`,
+          ` · ${mine(task) ? 'You' : names.get(task.assigned_user_id) || 'Unassigned'}`,
         );
       const due = item.querySelector('.task-due');
-      const overdue = Boolean(task.due_on && task.due_on < today);
+      const overdue = isOverdue(task, today);
       due.classList.toggle('overdue', overdue);
-      due.textContent = task.due_on
-        ? `${overdue ? 'Overdue · ' : ''}${dateLabel(task.due_on)}`
-        : 'No due date';
+      due.textContent = overdue
+        ? dateLabel(task.due_on)
+        : dueLabel(task, today);
+      if (overdue) due.setAttribute('aria-label', dueLabel(task, today));
+      title.append(due);
       list.append(item);
     });
     work.append(list);
   }
-  appendWork(assigned);
-  if (!pending.length) work.append(element('no-pending'));
-  if (!admin && assigned.length < pending.length) {
-    work.append(element('other-work'));
-    appendWork(pending.filter((task) => !mine(task)));
+  const preview = assigned.slice(0, 5);
+  appendWork(
+    preview.filter((task) => isOverdue(task, today)),
+    'Overdue',
+  );
+  appendWork(
+    preview.filter((task) => task.due_on && !isOverdue(task, today)),
+    'Upcoming',
+  );
+  appendWork(
+    preview.filter((task) => !task.due_on),
+    'No due date',
+  );
+  if (!assigned.length)
+    work.append(element(admin ? 'no-pending' : 'caught-up'));
+  if (pending.length > preview.length) {
+    const more = element('more-tasks');
+    const others = pending.length - assigned.length;
+    const extra = assigned.length - preview.length;
+    const counts = [];
+    if (extra)
+      counts.push(
+        admin ? extra + ' more pending' : extra + ' more assigned to me',
+      );
+    if (others)
+      counts.push(
+        others +
+          (others === 1 ? ' other pending task' : ' other pending tasks'),
+      );
+    text(more, 'span', counts.join(' · '));
+    work.append(more);
   }
   const index = page.querySelector('.server-index');
   if (!data.servers.length) index.append(element('no-servers'));
@@ -90,7 +129,15 @@ export function overviewView(data, user) {
       item.querySelector('a').href = `#/deployments/${row.id}`;
       text(item, '[data-name]', recordName('deployments', row, data));
       text(item, '.deployment-label', row.label);
-      text(item, '[data-version]', row.installed_version || 'Not recorded');
+      const version = item.querySelector('[data-version]');
+      if (row.installed_version?.length > 14)
+        item.classList.add('long-version');
+      if (row.status === 'planned') version.append('Planned');
+      if (row.status !== 'planned' || row.installed_version)
+        version.append(
+          row.status === 'planned' ? ' · ' : '',
+          versionValue(row.installed_version),
+        );
       list.append(item);
     });
     index.append(summary);

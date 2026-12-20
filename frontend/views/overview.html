@@ -2,19 +2,22 @@
   <div class="page-content overview-page">
     <div class="overview-heading"><div><h1>Overview</h1><p class="page-intro"></p></div><a class="button primary" href="#/maintenance/new"><span data-icon="plus"></span> Add maintenance</a></div>
     <div class="overview-columns">
-      <section data-maintenance><div class="section-heading"><h2>Pending maintenance</h2><a href="#/maintenance">View all <span data-icon="arrow"></span></a></div><p data-task-summary class="task-summary"></p></section>
-      <section class="server-index"><div class="section-heading"><h2>Server index</h2><a data-add-server href="#/servers/new"><span data-icon="plus"></span>Add server</a><a href="#/servers">View all <span data-icon="arrow"></span></a></div></section>
+      <section data-maintenance><div class="section-heading"><h2>Pending maintenance</h2><a href="#/maintenance/all">View all <span data-icon="arrow"></span></a></div><p data-task-summary class="task-summary"></p></section>
+      <section class="server-index"><div class="section-heading"><h2>Servers</h2><a data-add-server href="#/servers/new"><span data-icon="plus"></span>Add server</a><a href="#/servers/all">View all <span data-icon="arrow"></span></a></div></section>
     </div>
     <section class="overview-footer"><p data-permissions></p><p>Statuses are recorded manually.</p></section>
   </div>
 </template>
-<template id="other-work"><h3 class="other-work">Other pending tasks</h3></template>
+<template id="work-group"><h3 class="other-work"></h3></template>
 <template id="work-list"><ul class="work-list"></ul></template>
-<template id="work-item"><li><div><a class="task-title"></a><span class="task-context"></span></div><span class="task-due"></span></li></template>
+<template id="work-item"><li><div class="task-info"><a class="task-title"></a><span class="task-context"></span></div><span class="task-due"></span></li></template>
 <template id="server-summary">
   <div class="server-summary"><a><span data-icon="servers"></span> <strong></strong><span data-hostname></span></a><p></p><ul></ul></div>
 </template>
-<template id="server-deployment"><li><a><span data-name></span> <span class="deployment-label"></span></a><span data-version></span></li></template>
+<template id="server-deployment"><li><a><span data-icon="deployments"></span><span data-name></span> <span class="deployment-label"></span></a><span data-version></span></li></template>
 <template id="no-pending"><div class="empty-state"><h3>No pending maintenance</h3><p>No open or in-progress tasks.</p></div></template>
 <template id="no-servers"><p class="muted">No servers recorded. An admin can add the first one.</p></template>
 <template id="no-deployments"><li>No deployments recorded.</li></template>
+
+<template id="caught-up"><div class="empty-state"><h3>You’re caught up</h3><p>No pending tasks assigned to you.</p></div></template>
+<template id="more-tasks"><div class="more-tasks"><span></span><a href="#/maintenance/all">View all tasks <span data-icon="arrow"></span></a></div></template>

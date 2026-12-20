@@ -1,31 +1,46 @@
-import { element, view, text } from './ui.js';
+import { timeLabel, element, view, text, versionValue } from './ui.js';
 
-export function upstreamContainer(application, installed = '') {
+export function upstreamContainer(application, installed = null) {
   const section = element('upstream-section');
   section.dataset.applicationId = application.id;
-  section.dataset.installed = installed;
+  if (installed !== null) {
+    section.dataset.installed = installed || '';
+    text(section, 'h3', 'Versions');
+  }
   if (!application.github_owner)
     section.querySelector('[data-action=retry-upstream]').remove();
   return section;
 }
 
 export function upstreamResult(result, installed) {
-  if (result.state === 'unlinked') return element('upstream-unlinked');
-  if (['unavailable', 'rate-limited'].includes(result.state)) {
-    const failure = element('upstream-failure');
-    text(failure, '[data-message]', result.message);
-    if (installed) text(failure, '[data-installed]', `Installed: ${installed}`);
-    else failure.querySelector('[data-installed]').remove();
-    return failure;
-  }
   const root = view('upstream-versions');
-  if (installed) text(root, '[data-installed] strong', installed);
-  else root.querySelector('[data-installed]').remove();
-  const noRelease = result.state === 'no-release';
+  if (installed === undefined) root.querySelector('[data-installed]').remove();
+  else
+    root
+      .querySelector('[data-installed] strong')
+      .replaceChildren(versionValue(installed));
+  if (installed?.length > 12 || result.tag?.length > 12)
+    root.querySelector('.version-comparison').classList.add('long-version');
   const latest = root.querySelector('[data-latest] strong');
+  const noRelease = result.state === 'no-release';
+  const release = root.querySelector('.release-link');
+  if (
+    result.state === 'loading' ||
+    result.state === 'unlinked' ||
+    ['unavailable', 'rate-limited'].includes(result.state)
+  ) {
+    latest.classList.add('no-release-value');
+    if (result.state === 'loading')
+      latest.append(element('release-placeholder'));
+    else
+      latest.textContent =
+        result.state === 'unlinked' ? 'No repository linked' : result.message;
+    release.remove();
+    root.querySelector('.api-caption').remove();
+    return root;
+  }
   latest.textContent = noRelease ? 'No published release' : result.tag;
   latest.classList.toggle('no-release-value', noRelease);
-  const release = root.querySelector('.release-link');
   release.href = noRelease ? result.repositoryUrl : result.releaseUrl;
   text(
     release,
@@ -35,9 +50,7 @@ export function upstreamResult(result, installed) {
   text(
     root,
     '.api-caption',
-    result.retrieved
-      ? 'Checked ' + new Date(result.retrieved).toLocaleString()
-      : '',
+    result.retrieved ? 'Checked ' + timeLabel(result.retrieved) : '',
   );
   return root;
 }

@@ -1,3 +1,4 @@
+import { hasPassword } from './forms.js';
 import { element } from '../views/ui.js';
 
 // Store only the user's edits so refreshing never replaces unrelated server changes.
@@ -20,7 +21,13 @@ export function capture(edit, userId, route) {
     if (field.value !== edit.initial[field.name])
       values[field.name] = field.value;
   }
-  return { userId, route, version: edit.version, values };
+  return {
+    userId,
+    route,
+    version: edit.version,
+    values,
+    reenterPassword: hasPassword(edit.form),
+  };
 }
 
 export function restore(edit, draft) {

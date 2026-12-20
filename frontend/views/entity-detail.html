@@ -8,17 +8,15 @@
   <section class="detail-section"><h3></h3><div class="table-scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div></section>
 </template>
 <template id="delete-action"><div class="record-footer"><button class="text-button danger-text" data-action="delete"></button></div></template>
-<template id="completed-label"><span class="completed-label">Completed</span></template>
+<template id="task-table-target"><span class="task-table-target"></span></template>
 
 <template id="deployment-detail">
-  <div class="detail-tabs" aria-label="Deployment detail view">
+  <div class="detail-tabs" role="group" aria-label="Deployment detail view">
     <button data-action="detail-tab" data-tab="record" aria-pressed="true">Record</button>
     <button data-action="detail-tab" data-tab="maintenance" aria-pressed="false">Maintenance</button>
   </div>
   <div data-detail-panel="record"></div>
-  <div data-detail-panel="maintenance" hidden>
-    <a class="button" href="#/maintenance/new"><span data-icon="plus"></span> Add maintenance</a>
-  </div>
+  <div data-detail-panel="maintenance" hidden></div>
 </template>
 
 <template id="task-detail">
@@ -30,20 +28,19 @@
 
 <template id="upstream-section">
   <section class="detail-section upstream-section" data-upstream>
-    <h3>Upstream reference</h3>
-    <div data-upstream-result aria-live="polite" aria-busy="true"><p class="muted">Loading release…</p></div>
-    <button class="text-button" data-action="retry-upstream">Refresh release</button>
+    <div class="release-heading"><h3>GitHub release</h3><button class="text-button" data-action="retry-upstream">Refresh release</button></div>
+    <div data-upstream-result aria-live="polite" aria-busy="true"></div>
   </section>
 </template>
-<template id="upstream-unlinked"><p class="muted">No GitHub repository linked. An admin can add one to the application record.</p></template>
+
 <template id="upstream-versions">
   <div class="version-comparison">
     <div data-installed><span>Installed</span><strong></strong></div>
-    <div data-latest><span>Latest release</span><strong></strong></div>
+    <div data-latest><span>Latest on GitHub</span><strong></strong></div>
   </div>
   <a class="release-link" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span><span data-label>Read release notes</span></a>
   <p class="api-caption"></p>
 </template>
-<template id="upstream-failure">
-  <div class="upstream-failure"><p data-message></p><p class="muted" data-installed></p></div>
-</template>
+<template id="specifications"><section class="detail-section specifications"><h3>Hardware</h3></section></template>
+<template id="release-placeholder"><span class="skeleton release-placeholder" role="status" aria-label="Loading GitHub release"></span></template>
+<template id="no-selection"><div class="empty-state"><h2>No matching records</h2><p>Change your search or filters to see a record.</p></div></template>
