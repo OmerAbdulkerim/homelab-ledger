@@ -5,6 +5,7 @@ import { entities } from '../frontend/js/models/entities.js';
 import { shell, errorPage } from '../frontend/js/views/ui.js';
 import { authView, accountView } from '../frontend/js/views/auth.js';
 import * as inventory from '../frontend/js/views/inventory.js';
+import { landingView, showExample } from '../frontend/js/views/landing.js';
 import { overviewView } from '../frontend/js/views/overview.js';
 import { upstreamResult } from '../frontend/js/views/upstream.js';
 
@@ -22,10 +23,22 @@ try {
   };
   await loadTemplates();
   await loadTemplates();
-  assert(requests === 9, 'Templates should load once, then use the cache.');
-  passed.push('Nine HTML files loaded once; repeat calls use the cache.');
+  assert(requests === 10, 'Templates should load once, then use the cache.');
+  passed.push('Ten HTML files loaded once; repeat calls use the cache.');
   globalThis.fetch = nativeFetch;
 
+  const landing = landingView(false);
+  showExample(landing, 'servers', 0, new Set());
+  assert(
+    landing.querySelector('.demo-detail h3').textContent === 'atlas' &&
+      landing.querySelector('[data-start]').hash === '#/register',
+    'Public landing page is incomplete.',
+  );
+  assert(
+    landingView(true).querySelector('[data-start]').hash === '#/overview',
+    'Signed-in landing page should link to Overview.',
+  );
+  passed.push('Public demo and signed-in workspace entry points render.');
   const data = seedData(),
     admin = data.users[0],
     regular = data.users[1];
@@ -142,6 +155,7 @@ try {
     'Error message is not safe text.',
   );
   for (const state of [
+    'loading',
     'available',
     'no-release',
     'unavailable',
@@ -161,6 +175,20 @@ try {
     assert(
       !result.querySelector('script, img'),
       `${state}: unsafe upstream rendering.`,
+    );
+    if (state === 'loading')
+      assert(
+        result.querySelector('.release-placeholder'),
+        'Missing release placeholder.',
+      );
+    if (state === 'available')
+      assert(
+        result.querySelector('[data-latest] strong').textContent === payload,
+        'Missing upstream tag.',
+      );
+    assert(
+      result.querySelector('[data-installed] code')?.textContent === 'v2.12.0',
+      state + ' release must retain the installed version.',
     );
   }
   passed.push(

@@ -121,6 +121,14 @@ try {
   await admin.goto(origin + '/tests/templates.html');
   await expect(admin.locator('#results')).toContainText('PASS');
   await login(admin);
+  const loadedFonts = await admin.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts)
+      .filter((font) => font.status === 'loaded')
+      .map((font) => font.family);
+  });
+  for (const family of ['Cal Sans', 'Inter', 'JetBrains Mono', 'Ledger Zero'])
+    assert.ok(loadedFonts.includes(family), family + ' was not loaded.');
   assert.deepEqual(
     (await adminApi('/api/users')).map((row) => row.email),
     ['admin@homelab.example', 'user@homelab.example'],
@@ -192,6 +200,55 @@ try {
   const identity = admin.locator('dialog [data-record-name]');
   await expect(identity).toHaveText(name + ' · ' + name + ' · stage-' + suffix);
   await action(admin, 'cancel-delete').click();
+  await admin.locator('[data-tab=maintenance]').click();
+  assert.equal(
+    await admin
+      .locator('.detail-tabs')
+      .evaluate(
+        (tabs) => getComputedStyle(tabs, '::before').transitionDuration,
+      ),
+    '0.18s',
+  );
+  await admin.locator('[data-detail-panel=maintenance] .button').click();
+  await expect(field(admin, 'target')).toHaveValue('deployment:' + deployment);
+  await admin.locator('[data-cancel]').click();
+  await expect(admin).toHaveURL(origin + '/#/deployments/' + deployment);
+  await expect(admin.locator('[data-detail-panel=maintenance]')).toBeVisible();
+  await admin.locator('.section-nav a[href="#/servers/' + host + '"]').click();
+  await expect(admin.locator('.record-heading h2')).toHaveText(name);
+  await expect(admin.locator('.specifications')).toBeVisible();
+  const desktop = admin.viewportSize();
+  await admin.setViewportSize({ ...desktop, height: 560 });
+  await admin.evaluate(() => window.scrollTo(0, 220));
+  const scrollPosition = await admin.evaluate(() => window.scrollY);
+  assert.ok(scrollPosition > 0);
+  await admin.locator('.section-nav a[href="#/overview"]').click();
+  await expect(admin.locator('h1')).toHaveText('Overview');
+  await admin.locator('.section-nav a[href="#/servers/' + host + '"]').click();
+  await expect(admin.locator('.record-heading h2')).toHaveText(name);
+  assert.equal(await admin.evaluate(() => window.scrollY), scrollPosition);
+  await admin.setViewportSize(desktop);
+  await admin.keyboard.press('Control+k');
+  const search = admin.locator('.search-dialog input');
+  await expect(search).toBeFocused();
+  await expect(admin.locator('.search-dialog')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
+  await search.fill('stage-' + suffix);
+  await search.press('ArrowDown');
+  await admin.keyboard.press('Enter');
+  await expect(admin).toHaveURL(origin + '/#/deployments/' + deployment);
+  await regular.keyboard.press('Meta+k');
+  await expect(regular.locator('.search-dialog')).toBeVisible();
+  await expect(
+    regular.locator('.search-dialog a[href^="#/users/"]'),
+  ).toHaveCount(0);
+  await regular.keyboard.press('Escape');
+  await expect(regular.locator('.search-dialog')).toHaveCount(0);
+  console.log(
+    'PASS: return to selected server, prefilled deployment task and scoped keyboard search.',
+  );
   const account = await create(admin, 'users', {
     name,
     email: 'browser' + suffix + '@example.test',
@@ -237,6 +294,30 @@ try {
     outcome: 'Checked',
   });
   await expect(regular.locator('[data-completed]')).toBeVisible();
+  await expect(regular.locator('.status-completed .icon')).toBeVisible();
+  await regular.locator('.section-menu').click();
+  await expect(regular.locator('.section-nav [aria-current]')).toBeInViewport({
+    ratio: 1,
+  });
+  await regular.keyboard.press('Escape');
+  await regular.locator('.back-to-list').click();
+  await regular.emulateMedia({ reducedMotion: 'reduce' });
+  for (const scope of ['mine', 'overdue', 'completed', 'all']) {
+    const button = regular.locator('[data-scope=' + scope + ']');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      regular.locator('.record-row[href="#/maintenance/' + task + '"]'),
+    ).toHaveCount(scope === 'overdue' ? 0 : 1);
+    assert.equal(
+      await button.evaluate(
+        (btn) =>
+          getComputedStyle(btn.parentNode, '::before').transitionDuration,
+      ),
+      '0s',
+    );
+  }
+  await regular.emulateMedia({ reducedMotion: 'no-preference' });
   await regular.goto(origin + '/#/maintenance/' + task + '/edit');
   await fill(regular, { title: 'Local draft' });
   await admin.reload();
@@ -376,6 +457,7 @@ try {
   await login(regular, 'admin');
   await regular.goto(origin + '/#/maintenance/new');
   await expect(field(regular, 'title')).toHaveValue('');
+  await regular.locator('.account-menu summary').click();
   await action(regular, 'logout').click();
   await regular.goto(origin + '/#/register');
   const signup = {

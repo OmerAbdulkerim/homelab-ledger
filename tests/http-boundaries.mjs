@@ -92,7 +92,34 @@ try {
     assert.match(asset.headers.get('content-type'), /^text\/css/);
     assert.equal((await asset.text()).length === 0, method === 'HEAD');
   }
+  const html = await (await fetch(origin + '/')).text();
+  const preview = origin + '/frontend/assets/preview.png';
+  for (const tag of ['property="og:image"', 'name="twitter:image"'])
+    assert.ok(html.includes(`${tag} content="${preview}"`));
+  const image = await fetch(preview);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  const png = Buffer.from(await image.arrayBuffer());
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  const hero = await fetch(origin + '/frontend/assets/homelab.webp');
+  assert.equal(hero.headers.get('content-type'), 'image/webp');
+  assert.equal(
+    Buffer.from(await hero.arrayBuffer()).toString('ascii', 8, 12),
+    'WEBP',
+  );
+  const font = await fetch(origin + '/frontend/assets/fonts/cal-sans.woff2');
+  assert.equal(font.status, 200);
+  assert.equal(font.headers.get('content-type'), 'font/woff2');
+  assert.equal(
+    Buffer.from(await font.arrayBuffer()).toString('ascii', 0, 4),
+    'wOF2',
+  );
   for (const path of [
+    '/frontend/assets/fonts/cal-sans-LICENSE.txt',
+    '/frontend/assets/other.png',
+    '/frontend/assets/other.webp',
+    '/frontend/assets/homelabXwebp',
+    '/frontend/assets/previewXpng',
     '/openapiXjson',
     '/OpenAPI.json',
     '/docs/',
