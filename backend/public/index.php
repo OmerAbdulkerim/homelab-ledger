@@ -97,16 +97,18 @@ $app->map('methodNotFound', function (Route $route) use ($app, $log): void {
 });
 $assets = [
     '/' => ['text/html; charset=utf-8', $root . '/index.html'],
+    '/frontend/assets/homelab.webp' => ['image/webp', $root . '/frontend/assets/homelab.webp'],
+    '/frontend/assets/preview.png' => ['image/png', $root . '/frontend/assets/preview.png'],
     '/docs' => ['text/html; charset=utf-8', $root . '/docs/swagger.html'],
     '/openapi.json' => ['application/json', $root . '/docs/openapi.json'],
     '/swagger-ui.css' => ['text/css', $root . '/node_modules/swagger-ui-dist/swagger-ui.css'],
     '/swagger-ui-bundle.js' => ['text/javascript', $root . '/node_modules/swagger-ui-dist/swagger-ui-bundle.js'],
 ];
 $types = ['js' => 'text/javascript', 'mjs' => 'text/javascript', 'css' => 'text/css',
-    'svg' => 'image/svg+xml', 'html' => 'text/html; charset=utf-8'];
+    'woff2' => 'font/woff2', 'svg' => 'image/svg+xml', 'html' => 'text/html; charset=utf-8'];
 // Match the literal request path before giving Flight a route pattern.
 $path = explode('?', $_SERVER['REQUEST_URI'] ?? '', 2)[0];
-$frontend = preg_match('~\A/frontend/(?:css/[\w-]+\.css|assets/[\w-]+\.svg|js/(?:(?:models|controllers|views|services)/)?[\w-]+\.js|views/[\w-]+\.html)\z~', $path);
+$frontend = preg_match('~\A/frontend/(?:css/[\w-]+\.css|assets/[\w-]+\.svg|assets/fonts/[\w-]+\.woff2|js/(?:(?:models|controllers|views|services)/)?[\w-]+\.js|views/[\w-]+\.html)\z~', $path);
 $harness = $testRun !== false && in_array($path, ['/tests/templates.html', '/tests/templates.mjs', '/tests/fixtures.mjs'], true);
 if ($frontend || $harness) {
     $assets[$path] = [$types[pathinfo($path, PATHINFO_EXTENSION)], $root . $path];
@@ -114,8 +116,14 @@ if ($frontend || $harness) {
 if (isset($assets[$path])) {
     [$type, $file] = $assets[$path];
     if (is_file($file) && realpath($file) === $file) {
-        $app->route('GET ' . $path, function () use ($app, $type, $file): void {
-            $app->response()->header('Content-Type', $type)->write(file_get_contents($file));
+        $app->route('GET ' . $path, function () use ($app, $type, $file, $path): void {
+            $content = file_get_contents($file);
+            if ($path === '/') {
+                // Use the validated loopback host and port for absolute crawler URLs.
+                $content = str_replace('content="/frontend/assets/preview.png"',
+                    'content="http://' . $_SERVER['HTTP_HOST'] . '/frontend/assets/preview.png"', $content);
+            }
+            $app->response()->header('Content-Type', $type)->write($content);
         });
     }
 }
