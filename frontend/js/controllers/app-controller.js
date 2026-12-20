@@ -15,6 +15,7 @@ import { beginEdit, capture, restore } from './drafts.js';
 import { getUpstream, clearReleases } from '../services/upstream-service.js';
 import { upstreamResult } from '../views/upstream.js';
 import { setupMenu } from './menu.js';
+import { openLanding } from './landing.js';
 import { overviewView } from '../views/overview.js';
 import {
   matchesRecord,
@@ -183,6 +184,15 @@ export function render() {
     return navigate('#/account');
   if (user && !user.must_change_password && !ledger.snapshot())
     return loading();
+  if (
+    (!user && !section) ||
+    (section === 'home' &&
+      parts.length <= 2 &&
+      (!id || ['demo', 'guide', 'faq'].includes(id)))
+  ) {
+    openLanding(app, Boolean(user), id);
+    return;
+  }
   if (['login', 'register'].includes(section)) {
     if (user) {
       return navigate('#/overview');
@@ -476,6 +486,10 @@ function signOut(expired) {
   clearReleases();
   for (const obj of [searches, filters])
     for (const key of Object.keys(obj)) delete obj[key];
+  if (expired && /^#\/home(?:\/(?:demo|guide|faq)?)?$/.test(location.hash)) {
+    app.replaceChildren();
+    return navigate(location.hash);
+  }
   navigate('#/login');
   notify(expired ? 'Sign in again to continue.' : 'Logged out.');
 }

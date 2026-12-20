@@ -1,0 +1,122 @@
+<template id="landing-view">
+  <div class="landing">
+    <header class="landing-header">
+      <div class="landing-width">
+        <a class="brand" href="#/home">Homelab Ledger</a>
+        <button class="landing-menu" aria-label="Page navigation" aria-expanded="false" aria-controls="landing-links"><span data-icon="menu"></span><span data-icon="close"></span></button>
+        <nav id="landing-links" aria-label="On this page">
+          <a href="#/home/demo">Product demo</a>
+          <a href="#/home/guide">How it works</a>
+          <a href="#/home/faq">FAQ</a>
+        </nav>
+        <div class="landing-actions">
+          <a href="#/login" class="landing-login">Log in</a>
+          <a class="button primary" href="#/register" data-start><span>Create account</span><span data-icon="forward"></span></a>
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section class="landing-hero landing-width" aria-labelledby="landing-title">
+        <div class="hero-copy">
+          <h1 id="landing-title">Your homelab<span>,</span><br> in one place.</h1>
+          <p>See which apps run on each server, track installed versions, and plan maintenance together.</p>
+          <div class="landing-actions">
+            <a class="button primary" href="#/register" data-start><span>Create account</span><span data-icon="forward"></span></a>
+            <a class="button" href="#/home/demo"><span data-icon="play"></span>Explore demo</a>
+          </div>
+        </div>
+        <div class="hero-art">
+          <img src="frontend/assets/homelab.webp" width="1536" height="1024" fetchpriority="high" alt="A network switch, mini server and storage array connected by a blue cable">
+        </div>
+      </section>
+
+      <section id="demo" class="landing-width demo-frame" tabindex="-1" aria-labelledby="demo-title">
+        <div class="demo-window">
+          <div class="demo-toolbar">
+            <h2 id="demo-title"><span data-icon="layers"></span>Workspace demo</h2>
+            <div class="demo-tabs" role="group" aria-label="Explore sample records">
+              <button data-demo-tab="servers" aria-pressed="true"><span data-icon="servers"></span>Servers</button>
+              <button data-demo-tab="deployments" aria-pressed="false"><span data-icon="deployments"></span>Deployments</button>
+              <button data-demo-tab="tasks" aria-pressed="false"><span data-icon="maintenance"></span>Maintenance</button>
+            </div>
+            <span class="demo-label">Sample data</span>
+          </div>
+          <div class="demo-content">
+            <div class="demo-index" role="group" aria-label="Choose a sample record"></div>
+            <div class="demo-detail" aria-live="polite" aria-atomic="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="guide" class="landing-width landing-section" tabindex="-1" aria-labelledby="guide-title">
+        <h2 id="guide-title">How it works</h2>
+        <ol class="guide-steps">
+          <li><span data-icon="servers"></span><h3>Record your servers</h3><p>Give each machine a name, a hostname and a purpose. Add its operating system and hardware specs when you have them.</p></li>
+          <li><span data-icon="deployments"></span><h3>Map your deployments</h3><p>Link an app to its server and label each instance. Compare the installed version with the latest release on GitHub.</p></li>
+          <li><span data-icon="maintenance"></span><h3>Track a task to completion</h3><p>Attach work to a server or deployment. Assign an owner, set a due date and record the outcome when it’s done.</p></li>
+        </ol>
+      </section>
+
+      <section id="faq" class="landing-width landing-section landing-faq" tabindex="-1" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <div>
+          <details><summary>What can I do with a new account?</summary>
+            <p>You join this shared workspace as a regular user. You can browse the inventory, create tasks and update tasks assigned to you. Admins manage the inventory, users and assignments.</p>
+          </details>
+          <details><summary>Does Homelab Ledger connect to my servers?</summary>
+            <p>No. You enter the details yourself. The ledger doesn’t need server credentials, monitor uptime or install software. A recorded status reflects the last entry someone made.</p>
+          </details>
+          <details><summary>Can I track the same app in multiple places?</summary>
+            <p>Yes. Add the app once and create a deployment for each instance. Labels such as production and staging distinguish copies, even on the same server.</p>
+          </details>
+          <details><summary>How does the GitHub comparison work?</summary>
+            <p>When an admin links an app to a GitHub repository, you can see its latest release beside the installed version. You decide whether to update. The installed version stays visible if GitHub is unavailable.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="landing-width landing-footer">
+      <a class="brand" href="#/home">Homelab Ledger</a>
+      <div class="landing-actions">
+        <a class="landing-login" href="#/login">Log in</a>
+        <a class="button primary" href="#/register" data-start><span>Create account</span><span data-icon="forward"></span></a>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<template id="demo-record">
+  <button class="demo-row" aria-pressed="false"><span class="demo-symbol"></span><span><strong></strong><small></small></span><span data-icon="arrow"></span></button>
+</template>
+<template id="demo-server">
+  <div>
+    <h3 tabindex="-1"></h3><p></p>
+    <dl class="demo-specs">
+      <div><dt>CPU</dt><dd data-cpu></dd></div>
+      <div><dt>RAM</dt><dd data-ram></dd></div>
+      <div><dt>Storage</dt><dd data-storage></dd></div>
+    </dl>
+    <h4>Installed applications</h4>
+    <div class="demo-apps">
+      <button><span data-icon="deployments"></span><strong></strong><span class="deployment-label"></span><code></code><span data-icon="arrow"></span></button>
+    </div>
+  </div>
+</template>
+<template id="demo-deployment">
+  <div>
+    <h3 tabindex="-1"></h3><p></p>
+    <div class="version-comparison">
+      <div><span>Installed</span><strong data-demo-installed></strong></div>
+      <div><span>Latest on GitHub</span><strong data-demo-latest></strong></div>
+    </div>
+    <button class="button" data-demo-task><span data-icon="maintenance"></span>View task<span data-icon="forward"></span></button>
+  </div>
+</template>
+<template id="demo-maintenance">
+  <div>
+    <h3 tabindex="-1"></h3><p></p>
+    <div class="demo-task-state"><span class="status-badge"></span><span data-owner></span><span data-due></span></div>
+    <h4></h4><p data-note></p>
+    <button class="button" data-toggle-task></button>
+  </div>
+</template>

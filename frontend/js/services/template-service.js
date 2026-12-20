@@ -11,7 +11,7 @@ const files = [
   'delete-dialog.html',
 ];
 const templates = new Map();
-let loading;
+const loading = new Map();
 
 async function loadFile(file) {
   const controller = new AbortController();
@@ -34,26 +34,32 @@ async function loadFile(file) {
   }
 }
 
-export function loadTemplates() {
-  if (!loading) {
-    loading = Promise.all(files.map(loadFile))
+function loadGroup(name, paths) {
+  if (!loading.has(name)) {
+    const pending = Promise.all(paths.map(loadFile))
       .then((groups) => {
         const complete = new Map();
         for (const template of groups.flat()) {
-          if (complete.has(template.id))
+          if (templates.has(template.id) || complete.has(template.id))
             throw new Error('Duplicate view template ID.');
           complete.set(template.id, template);
         }
-        // Publish the cache only after every file succeeds. A failed load can retry.
-        templates.clear();
+        // Publish a complete group at once. Other groups survive a failed load.
         complete.forEach((template, id) => templates.set(id, template));
       })
       .catch((error) => {
-        loading = undefined;
+        loading.delete(name);
         throw error;
       });
+    loading.set(name, pending);
   }
-  return loading;
+  return loading.get(name);
+}
+
+export function loadTemplates(scope = 'all') {
+  const landing = loadGroup('landing', ['landing.html']);
+  if (scope === 'landing') return landing;
+  return Promise.all([landing, loadGroup('workspace', files)]);
 }
 
 export function cloneTemplate(id) {

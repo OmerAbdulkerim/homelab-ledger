@@ -1,5 +1,5 @@
 import { loadTemplates } from './services/template-service.js';
-import { start } from './controllers/app-controller.js';
+import { token } from './services/api-service.js';
 
 const app = document.querySelector('#app');
 const startup = document.querySelector('[data-startup-state]');
@@ -28,22 +28,55 @@ document.addEventListener(
   true,
 );
 
+// Start the public page without downloading the workspace's controllers or
+// templates. Hand routing over once, on first entry to the rest of the app.
+let attempt = 0;
 async function boot() {
+  const id = ++attempt;
+  const route = location.hash.replace(/^#\/?/, '');
+  const home = !token() && route.match(/^(?:home(?:\/(demo|guide|faq)?)?)?$/);
   app.setAttribute('aria-busy', 'true');
   error.hidden = true;
   loading.hidden = false;
   retry.hidden = true;
+  loading.classList.toggle('landing-placeholder', Boolean(home));
+  if (!home && !startup.isConnected) app.replaceChildren(startup);
   try {
-    await loadTemplates();
+    if (home) {
+      if (
+        !document.querySelector('link[href="frontend/assets/homelab.webp"]')
+      ) {
+        const hint = document.createElement('link');
+        hint.rel = 'preload';
+        hint.as = 'image';
+        hint.href = 'frontend/assets/homelab.webp';
+        document.head.append(hint);
+      }
+      const [{ openLanding }] = await Promise.all([
+        import('./controllers/landing.js'),
+        loadTemplates('landing'),
+      ]);
+      if (id !== attempt) return;
+      openLanding(app, false, home[1]);
+    } else {
+      const [{ start }] = await Promise.all([
+        import('./controllers/app-controller.js'),
+        loadTemplates(),
+      ]);
+      if (id !== attempt) return;
+      window.removeEventListener('hashchange', boot);
+      start();
+    }
   } catch {
+    if (id !== attempt) return;
+    app.replaceChildren(startup);
     loading.hidden = true;
     error.hidden = false;
     retry.hidden = false;
-    app.setAttribute('aria-busy', 'false');
-    return;
+    retry.focus();
   }
-  start();
   app.setAttribute('aria-busy', 'false');
 }
+window.addEventListener('hashchange', boot);
 retry.addEventListener('click', boot);
 boot();
