@@ -1,321 +1,262 @@
-// Run: node tests/services.mjs — no dependencies, PHP API or database required.
 import assert from 'node:assert/strict';
-import { seedData } from '../frontend/js/models/seed.js';
-import { store } from '../frontend/js/models/store.js';
+import { seedData } from './fixtures.mjs';
+import { request, token } from '../frontend/js/services/api-service.js';
 import * as auth from '../frontend/js/services/auth-service.js';
 import * as ledger from '../frontend/js/services/ledger-service.js';
 import { getUpstream } from '../frontend/js/services/upstream-service.js';
-import { recordSubtitle } from '../frontend/js/views/inventory.js';
+import {
+  required,
+  password,
+  httpUrl,
+} from '../frontend/js/models/validation.js';
 
-function reset(role = 'admin') {
-  auth.logout();
-  store.data = seedData();
-  auth.enterDemo(role);
-}
-function rejectsWithoutMutation(action, pattern) {
-  const before = structuredClone(store.data);
-  assert.throws(action, pattern);
-  assert.deepEqual(store.data, before);
-}
-
-reset();
-// CRUD and dependency protection across every inventory entity.
-const server = ledger.save('servers', {
-  name: 'Scratch',
-  hostname: 'scratch.home.example',
-  purpose: 'Disposable verification',
-});
-ledger.save(
-  'servers',
-  {
-    name: 'Scratch edited',
-    hostname: 'scratch.home.example',
-    purpose: 'Edited',
-  },
-  server.id,
-);
-assert.equal(ledger.get('servers', server.id).purpose, 'Edited');
-const application = ledger.save('applications', {
-  name: 'Example',
-  description: 'Disposable application',
-  github_owner: 'example',
-  github_repo: 'example',
-});
-const deploymentInput = {
-  application_id: application.id,
-  server_id: server.id,
-  label: 'staging',
-  status: 'planned',
-  installed_version: '',
-  url: 'https://service.example',
-  deployed_on: '2026-10-25',
+const memory = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => memory.get(k),
+  setItem: (k, v) => memory.set(k, v),
+  removeItem: (k) => memory.delete(k),
 };
-const deployment = ledger.save('deployments', deploymentInput);
-assert.equal(
-  recordSubtitle('deployments', deployment, ledger.snapshot()),
-  'Scratch edited · staging',
-);
-assert.ok(
-  recordSubtitle('deployments', deployment, ledger.snapshot())
-    .toLowerCase()
-    .includes('staging'),
-);
-const second = ledger.save('deployments', {
-  ...deploymentInput,
-  label: 'production',
-});
-assert.notEqual(
-  recordSubtitle('deployments', second, ledger.snapshot()),
-  recordSubtitle('deployments', deployment, ledger.snapshot()),
-);
-ledger.remove('deployments', second.id);
-rejectsWithoutMutation(
-  () => ledger.remove('servers', server.id),
-  /deployments/,
-);
-rejectsWithoutMutation(
-  () => ledger.remove('applications', application.id),
-  /deployments/,
-);
-rejectsWithoutMutation(
-  () => ledger.save('deployments', deploymentInput),
-  /already/,
-);
-ledger.save(
-  'deployments',
-  { ...deploymentInput, status: 'running', installed_version: 'commit-abc123' },
-  deployment.id,
-);
-assert.equal(
-  ledger.get('deployments', deployment.id).installed_version,
-  'commit-abc123',
-);
-const taskInput = {
-  title: 'Check this deployment',
-  target: `deployment:${deployment.id}`,
-  assigned_user_id: '2',
-  status: 'open',
-  due_on: '2026-11-01',
+const data = seedData(),
+  calls = [];
+const user = { ...data.users[1], row_version: 1 };
+let reply;
+globalThis.fetch = async (path, options) => {
+  calls.push({ path, ...options });
+  if (reply) return reply(path, options);
+  if (path === '/api/auth/register')
+    return Response.json({ user, token: 'session' });
+  if (path === '/api/auth/me') return Response.json(user);
+  if (path === '/api/assignees')
+    return Response.json(data.users.map(({ id, name }) => ({ id, name })));
+  return Response.json(
+    data[path.slice(5).replace('maintenance-tasks', 'maintenance')],
+  );
 };
-const task = ledger.save('maintenance', taskInput);
-assert.equal(task.server_id, null);
-assert.equal(task.deployment_id, deployment.id);
-rejectsWithoutMutation(
-  () => ledger.remove('deployments', deployment.id),
-  /maintenance/,
-);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('maintenance', { ...taskInput, status: 'completed' }, task.id),
-  /outcome/,
-);
-ledger.save(
-  'maintenance',
-  {
-    ...taskInput,
-    status: 'completed',
-    outcome: 'Validated sample deployment.',
-  },
-  task.id,
-);
-assert.ok(ledger.get('maintenance', task.id).completed_at);
-ledger.remove('maintenance', task.id);
-ledger.remove('deployments', deployment.id);
-ledger.remove('applications', application.id);
-ledger.remove('servers', server.id);
-assert.equal(ledger.get('servers', server.id), null);
-
-// Reject invalid links, dates and oversized notes before changing data.
-const fixture = {
-  application_id: 3,
-  server_id: 1,
-  label: 'qa',
-  status: 'planned',
-  installed_version: '',
-};
-rejectsWithoutMutation(
-  () => ledger.save('deployments', { ...fixture, url: 'javascript:alert(1)' }),
-  /HTTP/,
-);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('deployments', {
-      ...fixture,
-      url: 'https://user:secret@example.com',
-    }),
-  /credentials/,
-);
-rejectsWithoutMutation(
-  () => ledger.save('deployments', { ...fixture, deployed_on: '2026-02-31' }),
-  /valid/,
-);
-rejectsWithoutMutation(
-  () => ledger.save('deployments', { ...fixture, server_id: 999 }),
-  /valid/,
-);
-rejectsWithoutMutation(
-  () => ledger.save('deployments', { ...fixture, status: 'running' }),
-  /version/,
-);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('servers', {
-      name: 'Scratch',
-      hostname: 'test.example',
-      purpose: 'Testing',
-      notes: 'a'.repeat(5001),
-    }),
-  /5000/,
-);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('applications', {
-      name: 'Repo',
-      description: 'Example',
-      github_owner: 'owner',
-    }),
-  /both/,
-);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('maintenance', {
-      title: 'Bad target',
-      target: 'all-servers',
-      status: 'open',
-    }),
-  /exactly/,
-);
-
-// User CRUD, account safety, unique identity and assignment cleanup.
-rejectsWithoutMutation(
-  () =>
-    ledger.save(
-      'users',
-      { name: 'Omer', email: 'admin@homelab.example', role: 'user' },
-      1,
-    ),
-  /admin/,
-);
-rejectsWithoutMutation(() => ledger.remove('users', 1), /active/);
-const user = ledger.save('users', {
-  name: 'Temp',
-  email: 'temp@example.com',
-  role: 'user',
-  password: 'temporary-123',
-});
-ledger.save(
-  'users',
-  { name: 'Temp edited', email: 'temp@example.com', role: 'user' },
-  user.id,
-);
-assert.equal(ledger.get('users', user.id).name, 'Temp edited');
-const assigned = ledger.save('maintenance', {
-  title: 'Reassign on user deletion',
-  target: 'server:1',
-  assigned_user_id: user.id,
-  status: 'open',
-});
-ledger.remove('users', user.id);
-assert.equal(ledger.get('maintenance', assigned.id).assigned_user_id, null);
-ledger.remove('maintenance', assigned.id);
-rejectsWithoutMutation(
-  () =>
-    ledger.save('users', {
-      name: 'Duplicate',
-      email: 'ADMIN@homelab.example',
-      role: 'user',
-      password: 'temporary-123',
-    }),
-  /email/,
-);
-
-reset('user');
-rejectsWithoutMutation(
-  () => ledger.save('servers', { name: 'No access' }),
-  /admin|assigned/,
-);
-rejectsWithoutMutation(() => ledger.remove('applications', 1), /admin/);
-assert.throws(() => ledger.list('users'), /admin/);
-assert.equal(ledger.snapshot().users[0].email, undefined);
-const request = ledger.save('maintenance', {
-  title: 'Regular request',
-  target: 'server:1',
-  status: 'completed',
-  assigned_user_id: 1,
-});
-assert.equal(request.status, 'open');
-assert.equal(request.assigned_user_id, null);
-rejectsWithoutMutation(
-  () =>
-    ledger.save(
-      'maintenance',
-      { title: 'Someone else’s task', status: 'open' },
-      1,
-    ),
-  /assigned/,
-);
-const own = ledger.get('maintenance', 3);
-rejectsWithoutMutation(
-  () =>
-    ledger.save(
-      'maintenance',
-      { title: own.title, status: 'open', assigned_user_id: 1 },
-      3,
-    ),
-  /admin/,
-);
-ledger.save(
-  'maintenance',
-  {
-    title: own.title,
-    status: 'completed',
-    outcome: 'Checked developer service records.',
-  },
-  3,
-);
-assert.equal(ledger.get('maintenance', 3).status, 'completed');
-ledger.save(
-  'maintenance',
-  { title: own.title, status: 'open', outcome: 'Reopened for follow-up.' },
-  3,
-);
-assert.equal(ledger.get('maintenance', 3).completed_at, null);
-
-// Authentication is explicitly a simulation; public registration cannot set role.
-auth.logout();
-assert.throws(() => ledger.snapshot(), /Log in/);
-assert.throws(
-  () => auth.login({ email: 'admin@homelab.example', password: 'wrong' }),
-  /incorrect/,
-);
-const registered = auth.register({
-  name: 'New person',
-  email: 'new@example.com',
-  password: 'made-up-123',
-  confirm_password: 'made-up-123',
+assert.throws(() => required(' \uFEFF\u0085', 'Name'));
+assert.equal(required('  café  ', 'Name'), '  café  ');
+assert.throws(() => password('😀'.repeat(19)));
+assert.throws(() => password('hello\0world'));
+assert.equal(password('😀'.repeat(18)), '😀'.repeat(18));
+for (const url of [
+  'javascript:alert(1)',
+  'http://user:pass@example.org',
+  'file:///tmp/a',
+])
+  assert.throws(() => httpUrl(url));
+await assert.rejects(request('https://example.test/api/'), /Unknown API/);
+const input = {
+  name: 'Mina',
+  email: user.email,
+  password: 'abcdefgh',
+  confirm_password: 'abcdefgh',
   role: 'admin',
-});
-assert.equal(registered.role, 'user');
-auth.updateAccount({
-  name: 'New name',
-  email: 'new-name@example.com',
-  password: 'new-made-up-123',
-  confirm_password: 'new-made-up-123',
-});
-auth.logout();
-assert.equal(
-  auth.login({ email: 'new-name@example.com', password: 'new-made-up-123' })
-    .name,
-  'New name',
+};
+assert.throws(
+  () => auth.register({ ...input, confirm_password: 'no' }),
+  /match/,
 );
-
-reset();
-const paperless = ledger.get('applications', 2);
-assert.equal((await getUpstream(paperless)).tag, 'v2.13.0');
-assert.equal((await getUpstream(paperless, 'failure')).state, 'failure');
-assert.equal((await getUpstream(paperless, 'no-release')).state, 'no-release');
+await auth.register(input);
+assert.deepEqual(Object.keys(JSON.parse(calls[0].body)), [
+  'name',
+  'email',
+  'password',
+]);
+assert.equal(calls[0].headers.Authorization, undefined);
+assert.equal(auth.currentUser().role, 'user');
+await auth.verify();
+await ledger.refresh();
+assert.ok(
+  calls
+    .slice(1)
+    .every((call) => call.headers.Authorization === 'Bearer session'),
+);
+assert.ok(!calls.some((call) => call.path === '/api/users'));
+assert.ok(calls.some((call) => call.path === '/api/maintenance-tasks'));
+const snapshot = ledger.snapshot();
+assert.equal(snapshot.users[0].email, undefined);
+const assigned = data.maintenance[0].assigned_user_id;
+data.maintenance[0].assigned_user_id = 99999;
+await assert.rejects(ledger.refresh(), { offline: true });
+data.maintenance[0].assigned_user_id = assigned;
+await ledger.refresh(() => false);
+assert.equal(ledger.snapshot(), snapshot);
+reply = () => Response.json({ ...user, name: 'Superseded' });
+await auth.verify(() => false);
+assert.equal(auth.currentUser().name, user.name);
+reply = undefined;
+assert.equal(ledger.get('servers', 1).name, data.servers[0].name);
+assert.deepEqual(
+  ledger.payload('servers', {
+    cpu_model: '',
+    ram_mib: '4096',
+    cpu_cores: '',
+    purpose: '  lab  ',
+  }),
+  { cpu_model: null, ram_mib: 4096, cpu_cores: null, purpose: '  lab  ' },
+);
+assert.throws(() => ledger.payload('servers', { ram_mib: '0' }));
+assert.deepEqual(
+  ledger.payload('servers', { cpu_cores: '65535', ram_mib: '65536' }),
+  { cpu_cores: 65535, ram_mib: 65536 },
+);
+assert.throws(() => ledger.payload('servers', { cpu_cores: '65536' }), {
+  field: 'cpu_cores',
+});
+assert.deepEqual(
+  ledger.payload('maintenance', {
+    target: 'server:1',
+    due_on: '',
+    title: 'Fix',
+  }),
+  { server_id: 1, deployment_id: null, due_on: null, title: 'Fix' },
+);
+assert.throws(
+  () => ledger.payload('maintenance', { status: 'completed', outcome: ' ' }),
+  /Outcome/,
+);
+assert.throws(
+  () => ledger.payload('deployments', { status: 'running' }),
+  /Installed/,
+);
+assert.deepEqual(
+  ledger.payload('deployments', {
+    server_id: '2',
+    application_id: '3',
+    deployed_on: '',
+    label: 'staging',
+  }),
+  { server_id: 2, application_id: 3, deployed_on: null, label: 'staging' },
+);
+assert.throws(
+  () => ledger.payload('users', { role: 'admin' }, { role: 'user' }),
+  /password/,
+);
+assert.deepEqual(
+  ledger.payload(
+    'users',
+    { password: '', name: 'Test', current_password: 'secret' },
+    { name: 'Before' },
+  ),
+  { name: 'Test' },
+);
+await assert.rejects(
+  auth.updateAccount({ email: 'new@example.test' }, user),
+  /password/,
+);
+reply = () =>
+  Response.json({ error: 'stale', code: 'stale_record' }, { status: 409 });
+await assert.rejects(
+  ledger.save(
+    'servers',
+    { name: 'Edited', hostname: 'same' },
+    { id: 1, row_version: 7, hostname: 'same' },
+  ),
+  { code: 'stale_record' },
+);
+assert.equal(calls.at(-1).headers['X-Record-Version'], '7');
+assert.deepEqual(JSON.parse(calls.at(-1).body), { name: 'Edited' });
+assert.equal(snapshot.servers[0].name, data.servers[0].name);
+reply = () =>
+  Response.json(
+    { message: 'Unavailable', state: 'unavailable' },
+    { status: 502 },
+  );
+await assert.rejects(ledger.refresh(), { offline: true });
+assert.equal(ledger.snapshot(), snapshot);
+const app = data.applications[0];
+assert.equal((await getUpstream(app)).state, 'unavailable');
 assert.equal((await getUpstream({})).state, 'unlinked');
-assert.equal(ledger.get('deployments', 2).installed_version, 'v2.12.0');
+const repository = app.github_owner + '/' + app.github_repo;
+reply = () =>
+  Response.json({ state: 'available', name: 'another/repository', tag: 'v1' });
+assert.equal((await getUpstream(app)).state, 'unavailable');
+reply = () =>
+  Response.json({ state: 'available', name: repository, tag: 'v2' });
+const before = calls.length;
+await Promise.all([getUpstream(app), getUpstream(app)]);
+await getUpstream(app);
+assert.equal(calls.length, before + 1);
+await getUpstream(app, true);
+reply = () =>
+  Response.json({ state: 'no-release', name: app.github_owner + '/other' });
+const relinked = { ...app, github_repo: 'other' };
+const now = Date.now;
+try {
+  let elapsed = 0;
+  Date.now = () => 1700000000000 + elapsed;
+  const first = await getUpstream(relinked);
+  assert.equal(first.state, 'no-release');
+  assert.equal(calls.length, before + 3);
+  elapsed = 899999;
+  assert.equal(await getUpstream(relinked), first);
+  assert.equal(calls.length, before + 3);
+  elapsed = 900000;
+  const fresh = await getUpstream(relinked);
+  assert.equal(fresh.retrieved - first.retrieved, elapsed);
+  assert.equal(calls.length, before + 4);
+} finally {
+  Date.now = now;
+}
+reply = () => Response.json({ error: 'denied' }, { status: 403 });
+assert.deepEqual(await getUpstream(app, true), {
+  state: 'unavailable',
+  message: 'denied',
+});
+await assert.rejects(ledger.remove('servers', { id: 1, row_version: 2 }), {
+  status: 403,
+  expired: false,
+});
+reply = () => Response.json({ error: 'signed out' }, { status: 401 });
+await assert.rejects(getUpstream(app, true), { expired: true });
+await assert.rejects(auth.verify(), { expired: true });
+auth.logout();
+assert.equal(ledger.snapshot(), null);
+assert.equal(token(), undefined);
+assert.equal(memory.size, 0);
+
+for (const body of ['', 'null', 'Not JSON']) {
+  reply = () => new Response(body, { status: 401 });
+  await assert.rejects(request('/api/servers'), {
+    status: 401,
+    expired: true,
+    offline: false,
+  });
+  await assert.rejects(request('/api/auth/login', { anonymous: true }), {
+    status: 401,
+    expired: false,
+    offline: false,
+  });
+  reply = () => new Response(body, { status: 403 });
+  await assert.rejects(request('/api/servers'), {
+    status: 403,
+    expired: false,
+    offline: false,
+    message: 'You do not have permission to do that.',
+  });
+}
+reply = () => new Response('Not JSON');
+await assert.rejects(request('/api/servers'), { offline: true });
+
+const storage = globalThis.sessionStorage;
+const blocked = () => {
+  throw new DOMException('Blocked', 'SecurityError');
+};
+try {
+  globalThis.sessionStorage = { ...storage, setItem: blocked };
+  reply = () => Response.json({ user, token: 'in-memory' });
+  await auth.register(input);
+  assert.equal(token(), 'in-memory');
+  reply = () => Response.json(user);
+  await auth.verify();
+  assert.equal(calls.at(-1).headers.Authorization, 'Bearer in-memory');
+  globalThis.sessionStorage = { getItem: blocked, removeItem: blocked };
+  auth.logout();
+  assert.equal(token(), undefined);
+  globalThis.sessionStorage = { getItem: () => 'stale' };
+  assert.equal(token(), undefined);
+} finally {
+  globalThis.sessionStorage = storage;
+}
 console.log(
-  'PASS: CRUD, references, validation, permissions, demo authentication, and upstream fallback.',
+  'PASS: authenticated transport, validation, payload mapping, atomic snapshots, release cache and errors.',
 );

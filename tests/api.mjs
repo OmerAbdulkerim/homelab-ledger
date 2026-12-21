@@ -8,16 +8,32 @@ assert.match(
 );
 
 const testRun = process.env.HOMELAB_API_TEST_RUN;
-assert.match(
-  testRun ?? '',
-  /^[a-f0-9]{32}$/,
+assert.ok(
+  /^[a-f0-9]{32}$/.test(testRun ?? ''),
   'Set HOMELAB_API_TEST_RUN before contacting the isolated API.',
 );
 
 const collection = '/api/servers';
 const testHeader = 'X-Homelab-Test-Run';
+let token;
+const adminPassword = 'ledger-admin';
 async function send(path, method, body, contentType = 'application/json') {
   const headers = { [testHeader]: testRun };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (['PATCH', 'DELETE'].includes(method)) {
+    const current = await send(path, 'GET');
+    headers['X-Record-Version'] = String(
+      (await current.json()).row_version ?? 1,
+    );
+  }
+  if (path.startsWith('/api/users') && method !== 'GET') {
+    const data = body ? JSON.parse(body) : {};
+    if (
+      method !== 'PATCH' ||
+      ['role', 'email', 'password'].some((key) => key in data)
+    )
+      body = JSON.stringify({ ...data, current_password: adminPassword });
+  }
   if (body !== undefined) headers['Content-Type'] = contentType;
   const response = await fetch(origin + path, {
     method,
@@ -44,6 +60,17 @@ const seedUsers = [
   { id: 1, email: 'admin@homelab.example', role: 'admin' },
   { id: 2, email: 'user@homelab.example', role: 'user' },
 ];
+const proof = await send('/openapi.json', 'GET');
+assert.equal(proof.status, 200);
+const spec = await proof.json();
+const session = await send(
+  '/api/auth/login',
+  'POST',
+  JSON.stringify({ email: seedUsers[0].email, password: adminPassword }),
+);
+assert.equal(session.status, 200, 'Unable to authenticate the test admin');
+token = (await session.json()).token;
+assert.ok(token, 'No test session');
 const seedResponse = await send('/api/users', 'GET');
 assert.equal(seedResponse.status, 200);
 const usersBefore = await seedResponse.json();
@@ -59,7 +86,6 @@ assert.ok(
 );
 usersBefore.forEach(noCredentials);
 
-const spec = await (await send('/openapi.json', 'GET')).json();
 for (const path of Object.values(spec.paths)) {
   if (path.delete) {
     assert.equal(path.delete.responses['204'], undefined);
@@ -207,7 +233,10 @@ async function create(resource, input) {
 }
 
 function noCredentials(row) {
-  assert.equal('password' in row || 'password_hash' in row, false);
+  assert.equal(
+    'password' in row || 'password_hash' in row || 'token_version' in row,
+    false,
+  );
 }
 
 const stamp = Date.now();

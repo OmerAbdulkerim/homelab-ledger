@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace HomelabLedger\Service;
 
 use HomelabLedger\Dao\BaseDao;
-use InvalidArgumentException;
+use DomainException;
 use PDO;
 use Throwable;
 
@@ -12,6 +12,16 @@ abstract class CrudService
 {
     protected function __construct(protected PDO $pdo, protected BaseDao $dao)
     {
+    }
+
+    protected ?array $actor = null;
+    private ?\Closure $lockActor = null;
+
+    public function forActor(array $actor, \Closure $lockActor): static
+    {
+        $this->actor = $actor;
+        $this->lockActor = $lockActor;
+        return $this;
     }
 
     public function getAll(): array
@@ -31,23 +41,45 @@ abstract class CrudService
         return $this->transaction(fn(): array => $this->present($this->dao->create($data)));
     }
 
-    public function update(int $id, array $data): ?array
+    public function update(int $id, array $data, int $version): ?array
     {
         $data = $this->validate($data, creating: false);
 
-        return $this->transaction(function () use ($id, $data): ?array {
+        return $this->transaction(function () use ($id, $data, $version): ?array {
             $this->beforeUpdate($id, $data);
             $current = $this->dao->getById($id, forUpdate: true);
             if ($current === null) {
                 return null;
             }
+            $this->authorizeUpdate($current, $data);
+            if ($current['row_version'] !== $version) {
+                throw new StaleRecord();
+            }
             return $this->present($this->dao->update($id, $this->prepare($data, $current)));
         });
     }
 
-    public function delete(int $id): bool
+    protected function authorizeUpdate(array $current, array $data): void
     {
-        return $this->dao->delete($id);
+    }
+
+    public function delete(int $id, int $version): bool
+    {
+        return $this->transaction(function () use ($id, $version): bool {
+            $current = $this->dao->getById($id, forUpdate: true);
+            if ($current === null) {
+                return false;
+            }
+            if ($current['row_version'] !== $version) {
+                throw new StaleRecord();
+            }
+            $this->beforeDelete($id);
+            return $this->dao->delete($id);
+        });
+    }
+
+    protected function beforeDelete(int $id): void
+    {
     }
 
     abstract protected function validate(array $data, bool $creating): array;
@@ -68,17 +100,23 @@ abstract class CrudService
 
     protected function transaction(callable $work): mixed
     {
-        if ($this->pdo->inTransaction()) {
-            return $work();
+        $owner = !$this->pdo->inTransaction();
+        if ($owner) {
+            $this->pdo->beginTransaction();
         }
-
-        $this->pdo->beginTransaction();
         try {
+            // A session may have been revoked since the route middleware ran.
+            // Public registration has no authenticated actor.
+            if ($this->lockActor !== null) {
+                $this->actor = ($this->lockActor)();
+            }
             $result = $work();
-            $this->pdo->commit();
+            if ($owner) {
+                $this->pdo->commit();
+            }
             return $result;
         } catch (Throwable $error) {
-            if ($this->pdo->inTransaction()) {
+            if ($owner && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $error;
@@ -88,10 +126,10 @@ abstract class CrudService
     protected function validateFields(array $data, bool $creating, array $required, array $optional): void
     {
         if ($data === [] || array_diff(array_keys($data), [...$required, ...$optional]) !== []) {
-            throw new InvalidArgumentException('Provide at least one writable field and omit read-only or unknown fields.');
+            throw new DomainException('Provide at least one writable field and omit read-only or unknown fields.', 422);
         }
         if ($creating && ($missing = array_diff($required, array_keys($data))) !== []) {
-            throw new InvalidArgumentException('Required fields: ' . implode(', ', $missing) . '.');
+            throw new DomainException('Required fields: ' . implode(', ', $missing) . '.', 422);
         }
     }
 
@@ -103,10 +141,10 @@ abstract class CrudService
             }
             if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')
                 || mb_strlen($value, 'UTF-8') > $limits[$field]) {
-                throw new InvalidArgumentException("{$field} must be text of at most {$limits[$field]} characters.");
+                throw new DomainException("{$field} must be text of at most {$limits[$field]} characters.", 422);
             }
             if ($nonblank && !$this->hasText($value)) {
-                throw new InvalidArgumentException("{$field} must contain non-whitespace text.");
+                throw new DomainException("{$field} must contain non-whitespace text.", 422);
             }
         }
     }
@@ -124,7 +162,7 @@ abstract class CrudService
             }
             $max = $limits[$field];
             if (!is_int($value) || $value < 1 || $value > $max) {
-                throw new InvalidArgumentException("{$field} must be a whole number between 1 and {$max}.");
+                throw new DomainException("{$field} must be a whole number between 1 and {$max}.", 422);
             }
         }
     }
@@ -137,14 +175,14 @@ abstract class CrudService
         }
         if (!is_string($value) || !preg_match('/\A([1-9]\d{3})-(\d{2})-(\d{2})\z/', $value, $parts)
             || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-            throw new InvalidArgumentException("{$field} must be a valid YYYY-MM-DD date or null.");
+            throw new DomainException("{$field} must be a valid YYYY-MM-DD date or null.", 422);
         }
     }
 
     protected function validateChoice(array $data, string $field, array $choices): void
     {
         if (array_key_exists($field, $data) && !in_array($data[$field], $choices, true)) {
-            throw new InvalidArgumentException("{$field} must be one of: " . implode(', ', $choices) . '.');
+            throw new DomainException("{$field} must be one of: " . implode(', ', $choices) . '.', 422);
         }
     }
 }

@@ -18,7 +18,7 @@ final class GitHubReleaseService
         'message' => 'GitHub rate limit reached. Try again later.',
     ];
 
-    public function __construct(private ?string $token = null, private ?Closure $request = null)
+    public function __construct(private ?string $token = null, private ?Closure $request = null, private ?Closure $onCall = null)
     {
     }
 
@@ -58,12 +58,12 @@ final class GitHubReleaseService
         }
 
         $deadline = hrtime(true) + 10_000_000_000;
-        [$status, $body, $responseHeaders] = self::requestRelease(
+        [$status, $body, $responseHeaders] = $this->requestRelease(
             $request, $url . '/releases/latest', $headers, $deadline, latest: true,
         );
         if ($status === 404) {
             // Listing releases requires the same access as reading the latest release.
-            [$status, $body, $responseHeaders] = self::requestRelease(
+            [$status, $body, $responseHeaders] = $this->requestRelease(
                 $request, $url . '/releases?per_page=1', $headers, $deadline, latest: false,
             );
             if ($status === 200 && is_array(json_decode($body, false, 32))) {
@@ -91,7 +91,7 @@ final class GitHubReleaseService
         return self::FAILURE;
     }
 
-    private static function requestRelease(
+    private function requestRelease(
         Closure $request,
         string $url,
         array $headers,
@@ -105,6 +105,9 @@ final class GitHubReleaseService
                 break;
             }
             $response = $request($url, $headers, $timeoutMs);
+            if ($this->onCall !== null) {
+                ($this->onCall)($response[0]);
+            }
             if (!in_array($response[0], [301, 302, 307, 308], true)) {
                 return $response;
             }

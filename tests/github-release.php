@@ -36,17 +36,22 @@ $lookup = static function (
     ?array $expected = null,
 ) use ($application, $url): array {
     $requests = [];
+    $statuses = [];
+    $expectedStatuses = array_column($responses, 0);
     $github = new GitHubReleaseService('test_token', function (string $target, array $headers, int $timeoutMs) use (&$requests, &$responses): array {
         check(in_array('Authorization: Bearer test_token', $headers, true), 'Missing Authorization header.');
         check(in_array('Accept: application/vnd.github+json', $headers, true), 'Missing Accept header.');
         check($timeoutMs >= 1 && $timeoutMs <= 5000, 'Invalid per-request timeout.');
         $requests[] = $target;
         return array_shift($responses) ?? throw new RuntimeException('Unexpected GitHub request.');
+    }, function (int $status) use (&$statuses): void {
+        $statuses[] = $status;
     });
     $result = $github->latest($record ?? $application);
     check($result['state'] === $state, "Expected {$state}; got {$result['state']}.");
     check($responses === [], 'Expected more GitHub requests.');
     $expected ??= array_slice([$url . '/releases/latest', $url . '/releases?per_page=1'], 0, count($requests));
+    check($statuses === $expectedStatuses, 'Each GitHub call must emit its actual status in order.');
     check($requests === $expected, 'Unexpected GitHub URL.');
     check(!str_contains(json_encode($result, JSON_THROW_ON_ERROR), 'test_token'), 'GitHub token leaked.');
     return $result;

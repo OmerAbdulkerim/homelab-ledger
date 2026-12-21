@@ -67,17 +67,8 @@ function rejects(callable $action, string $exception, ?int $mysqlCode = null, st
 
 $pdo = null;
 try {
-    $path = __DIR__ . '/../backend/config/local.php';
-    if (!is_file($path)) {
-        throw new RuntimeException('Configure local.php and import the SQL into a separate *_test database first.');
-    }
-    $config = require $path;
-    $settings = $config['test_database'] ?? [];
-    check(str_ends_with($settings['name'] ?? '', '_test')
-        && ($settings['name'] ?? '') !== ($config['database']['name'] ?? ''),
-        'Tests require a separate database whose name ends in _test.');
-    $pdo = Database::connect($settings);
-    check($pdo->query('SELECT DATABASE()')->fetchColumn() === $settings['name'], 'Wrong test database.');
+    $pdo = Database::connectForApiTests();
+    $settings = (require __DIR__ . '/../backend/config/local.php')['test_database'];
     check(!$pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES), 'Native prepared statements required.');
     check($pdo->query('SELECT @@session.time_zone')->fetchColumn() === '+00:00', 'UTC connection required.');
     check(str_contains($pdo->query('SELECT @@session.sql_mode')->fetchColumn(), 'STRICT_TRANS_TABLES'), 'Strict SQL mode required.');
@@ -115,6 +106,23 @@ try {
     $task = $tasks->create(['title' => 'DAO task', 'deployment_id' => $deployment['id'], 'assigned_user_id' => $user['id']]);
     check($task['server_id'] === null && $task['due_on'] === null && $task['completed_at'] === null, 'Nullable task fields must round-trip.');
 
+    check($user['token_version'] === 1 && $user['must_change_password'] === 0, 'Initial session defaults');
+    foreach ([$user, $server, $app, $deployment, $task] as $record) {
+        check($record['row_version'] === 1, 'Initial version');
+    }
+    rejects(fn() => $tasks->update($task['id'], ['row_version' => 7]), InvalidArgumentException::class);
+    foreach (['token_version' => 0, 'must_change_password' => 2] as $field => $invalid) {
+        rejects(fn() => $users->update($user['id'], [$field => $invalid]), PDOException::class, 3819);
+        check($users->getById($user['id']) === $user, 'Invalid account flags must leave the record unchanged.');
+    }
+    $invalidVersion = $pdo->prepare('UPDATE users SET row_version = 0 WHERE id = :id');
+    rejects(fn() => $invalidVersion->execute(['id' => $user['id']]), PDOException::class, 3819);
+    $tasks->unassignUser($user['id']);
+    $task = $tasks->getById($task['id']);
+    check($task['assigned_user_id'] === null && $task['row_version'] === 2, 'Unassign invalidates task edits');
+    $task = $tasks->update($task['id'], ['assigned_user_id' => $user['id']]);
+    $app = $apps->update($app['id'], ['name' => 'DAO APP']);
+    check($app['row_version'] === 2, 'A case-only change increments the version');
     // Every required text field, including fields required only in certain states.
     // Test both INSERT and UPDATE so rejecting one path cannot hide a broken other path.
     $requiredText = [
@@ -146,7 +154,7 @@ try {
     check($servers->update($server['id'], ['name' => $padded])['name'] === $padded, 'Nonblank Unicode text must remain unchanged.');
     $server = $servers->update($server['id'], ['name' => $server['name']]);
     check($tasks->update($task['id'], ['status' => 'completed', 'completed_at' => '2026-10-27 12:00:00', 'outcome' => $padded])['outcome'] === $padded, 'Nonblank completion outcome must remain unchanged.');
-    $tasks->update($task['id'], ['status' => 'open', 'completed_at' => null, 'outcome' => '']);
+    $task = $tasks->update($task['id'], ['status' => 'open', 'completed_at' => null, 'outcome' => '']);
     check($tasks->getById($task['id'])['outcome'] === '', 'Open tasks may still have an empty optional outcome.');
     check($deployments->getById($deployment['id'])['installed_version'] === '', 'Planned deployments may still have an empty optional version.');
     check($apps->getById($app['id'])['github_owner'] === '' && $apps->getById($app['id'])['github_repo'] === '', 'Both optional repository fields may still be empty.');
@@ -312,7 +320,7 @@ try {
     $complete = $tasks->update($task['id'], ['status' => 'completed', 'completed_at' => '2026-10-27 12:00:00', 'outcome' => 'Verified']);
     check($complete['outcome'] === 'Verified', 'Completion update failed.');
     rejects(fn() => $tasks->update($task['id'], ['status' => 'open']), PDOException::class, 3819);
-    $tasks->update($task['id'], ['status' => 'open', 'completed_at' => null]);
+    $task = $tasks->update($task['id'], ['status' => 'open', 'completed_at' => null]);
     $tasks->update($task['id'], ['server_id' => $server['id'], 'deployment_id' => null]);
     check($tasks->getById($task['id'])['deployment_id'] === null, 'Task target switch failed.');
     check($deployments->delete($deployment['id']), 'Deployment delete after retargeting failed.');
@@ -367,7 +375,7 @@ try {
         checkList($servers, [...$before[1], $reviewServer], 'Created server list must retain populated specifications and timestamps.');
         foreach (['operating_system' => str_repeat('é', 100), 'os_version' => str_repeat('é', 100), 'cpu_model' => str_repeat('é', 160), 'cpu_cores' => 65535, 'ram_mib' => 4294967295, 'storage_gib' => 4294967295] as $field => $max) {
             $time = advanceTestClock($pdo, $clockMinute++);
-            $expected = array_replace($reviewServer, [$field => $max, 'updated_at' => $time]);
+            $expected = array_replace($reviewServer, ['row_version' => $reviewServer['row_version'] + 1, $field => $max, 'updated_at' => $time]);
             $reviewServer = $servers->update($reviewServer['id'], [$field => $max]);
             check($reviewServer === $expected, "{$field}: maximum update must preserve unrelated values and creation time.");
             check($servers->getById($reviewServer['id']) === $expected, "{$field}: maximum update must persist.");
@@ -375,7 +383,7 @@ try {
             advanceTestClock($pdo, $clockMinute++);
             check($servers->update($reviewServer['id'], [$field => $max]) === $reviewServer, "{$field}: no-op must preserve update time.");
             $time = advanceTestClock($pdo, $clockMinute++);
-            $expected = array_replace($reviewServer, [$field => null, 'updated_at' => $time]);
+            $expected = array_replace($reviewServer, ['row_version' => $reviewServer['row_version'] + 1, $field => null, 'updated_at' => $time]);
             $reviewServer = $servers->update($reviewServer['id'], [$field => null]);
             check($reviewServer === $expected, "{$field}: clearing one field must preserve other values and creation time.");
             checkList($servers, [...$before[1], $reviewServer], "{$field}: list must retain individually cleared specifications and timestamps.");

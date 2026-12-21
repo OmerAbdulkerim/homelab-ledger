@@ -2,15 +2,30 @@
   <div class="page-content account-page">
     <h1>Your account</h1><p class="page-intro"></p>
     <form class="ledger-form" data-form="account">
-      <label>Name<input name="name" maxlength="80" autocomplete="name" required></label>
-      <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-      <label>New password <span class="field-hint">Optional. Use a made-up password for this preview.</span><input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
-      <label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" maxlength="128"></label>
+      <section class="profile-fields">
+        <h2>Profile</h2>
+        <label>Name (required)<input name="name" maxlength="80" autocomplete="name" required></label>
+        <label>Email (required)<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      </section>
+      <section>
+        <h2>Password</h2>
+        <label>New password <span class="field-hint">Use at least eight characters, up to 72 UTF-8 bytes.</span><input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+        <label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" maxlength="128"></label>
+      </section>
+      <section>
+        <h2>Confirm changes</h2>
+        <label>Current password <span class="field-hint">Required for email and password changes.</span><input name="current_password" type="password" autocomplete="current-password"></label>
+      </section>
       <p class="form-error" role="alert" hidden></p>
       <div class="form-actions">
-        <button class="button primary" type="submit">Save profile</button>
+        <button class="button primary" type="submit">Save changes</button>
         <a class="button" href="#/overview">Back to overview</a>
       </div>
     </form>
+    <section class="sessions">
+      <h2>Sessions</h2>
+      <p>Sign out of this browser and every other device.</p>
+      <button class="button" data-action="revoke">Log out everywhere</button>
+    </section>
   </div>
 </template>

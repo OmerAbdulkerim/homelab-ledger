@@ -1,31 +1,49 @@
-// Static, synthetic API states. M3 will replace this service's source with our
-// PHP endpoint; views/controllers will never call GitHub directly.
-const sampleReleases = {
-  'immich-app/immich': { tag: 'v1.119.0', language: 'TypeScript' },
-  'paperless-ngx/paperless-ngx': { tag: 'v2.13.0', language: 'Python' },
-  'go-gitea/gitea': { tag: 'v1.22.4', language: 'Go' },
-  'louislam/uptime-kuma': { tag: 'v1.23.16', language: 'JavaScript' },
-};
-export async function getUpstream(application, mode = 'sample') {
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  if (!application.github_owner || !application.github_repo)
-    return { state: 'unlinked' };
-  if (mode === 'failure')
-    return {
-      state: 'failure',
-      message:
-        'GitHub is unavailable in this simulated failure. Your inventory is still usable.',
-    };
-  const name = `${application.github_owner}/${application.github_repo}`;
-  const repositoryUrl = `https://github.com/${encodeURIComponent(application.github_owner)}/${encodeURIComponent(application.github_repo)}`;
-  if (mode === 'no-release' || !sampleReleases[name])
-    return { state: 'no-release', name, repositoryUrl };
-  return {
-    state: 'sample',
-    name,
-    repositoryUrl,
-    releaseUrl: `${repositoryUrl}/releases`,
-    published: '2026-10-21',
-    ...sampleReleases[name],
-  };
+import { request } from './api-service.js';
+
+const cache = new Map();
+export function clearReleases() {
+  cache.clear();
+}
+export async function getUpstream(application, force = false) {
+  if (!application?.github_owner) return { state: 'unlinked' };
+  const { id, github_owner, github_repo } = application;
+  const key = github_owner + '/' + github_repo;
+  const prior = cache.get(id);
+  if (prior?.key === key) {
+    if (prior.pending) return prior.pending;
+    if (!force && Date.now() - prior.result.retrieved < 900000)
+      return prior.result;
+  }
+  const entry = { key };
+  cache.set(id, entry);
+  entry.pending = request('/api/applications/' + id + '/release')
+    .then((result) => {
+      if (result.name !== key) {
+        if (cache.get(id) === entry) cache.delete(id);
+        return {
+          state: 'unavailable',
+          message:
+            'The repository changed. Refresh the workspace to load the current link.',
+        };
+      }
+      entry.result = { ...result, retrieved: Date.now() };
+      return entry.result;
+    })
+    .catch((error) => {
+      if (cache.get(id) === entry) cache.delete(id);
+      if (error.expired || error.name === 'AbortError') throw error;
+      // Refreshing the workspace on a denied lookup would trigger it again.
+      if (error.status === 403)
+        return { state: 'unavailable', message: error.message };
+      return {
+        state: error.state || 'unavailable',
+        message: error.state
+          ? error.message
+          : 'Release lookup failed. Try again.',
+      };
+    })
+    .finally(() => {
+      delete entry.pending;
+    });
+  return entry.pending;
 }

@@ -1,3 +1,2 @@
-import { seedData } from './seed.js';
-// Deliberately in memory: no passwords, session tokens or records in browser storage.
-export const store = { data: seedData(), sessionUserId: null };
+// Authoritative records come from MySQL. Publish a complete authorized snapshot at once.
+export const store = { data: null, user: null };

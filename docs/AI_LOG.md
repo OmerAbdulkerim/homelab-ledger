@@ -113,3 +113,39 @@ These issues were identified and corrected during code review and browser testin
    exposed the missing import when checking user deletion. Adding the import
    corrected the lookup. The tests then passed for user deletion and for
    rejecting deletion or demotion of the final admin.
+
+## Milestone 4 — 17 December 2026
+
+### Tools and decisions
+
+- “please go over the plan and ask questions about it before implementing”
+  led to decisions on permissions, account recovery, stale edits and testing
+  with the grill-me skill.
+- “separate the plan and execution into chronological steps in commits like
+  all previous milestones please” led to a separate planning commit during
+  development. The reviewed branch starts with the schema, followed by
+  backend, frontend, tests, fixes and documentation.
+- After comparing overview sketches with Impeccable, the user asked Codex to
+  apply the [Cal.com reference](https://getdesign.md/cal/design-md) across the
+  app and replace the old design guide. The landing page was deferred at this stage.
+  The project keeps its own name, top navigation and two-pane workspace.
+- Codex used the improve skill to review the M4 commits and applied fixes
+  during an interactive rebase.
+
+### Actual mistakes and corrections
+
+1. **Invalid SQL in the first version counter.** There was a bare NOT
+   expression after the addition operator. MySQL returned error 1064 while
+   running `php tests/dao.php`. Parenthesizing the entire negated comparison
+   fixed the syntax.
+
+2. **The connected list still promised that changes reset on refresh.** The
+   browser walkthrough exposed text left in `frontend/views/entity-list.html`
+   from the sample frontend. Codex removed the notice, searched for remaining
+   demo copy and verified that a newly saved server survived a browser reload.
+
+3. **The new refresh control pushed logout off screen.** At a 320px viewport
+   the browser width check failed. Inspecting the header showed that the logout
+   control extended beyond the right edge. Codex tightened the spacing and
+   used a refresh icon with an accessible name. The same layout check then
+   passed at 320, 390, 650 and 1024px.

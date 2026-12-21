@@ -8,18 +8,21 @@
         "ext-curl": "*",
         "ext-mbstring": "*",
         "ext-pdo_mysql": "*",
-        "flightphp/core": "^3.0"
+        "flightphp/core": "^3.0",
+        "firebase/php-jwt": "^7.3"
     },
     "autoload": {
         "psr-4": {
             "HomelabLedger\\Config\\": "backend/config/",
             "HomelabLedger\\Dao\\": "backend/dao/",
-            "HomelabLedger\\Service\\": "backend/services/"
+            "HomelabLedger\\Service\\": "backend/services/",
+            "HomelabLedger\\Middleware\\": "backend/middleware/"
         }
     },
     "config": {
         "platform": {
             "php": "8.1.0"
         }
-    }
+    },
+    "description": "Shared inventory and maintenance ledger for a personal homelab."
 }

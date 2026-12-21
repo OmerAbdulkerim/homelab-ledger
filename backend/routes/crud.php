@@ -30,45 +30,84 @@ $input = static function (Engine $app): array {
     return (array) $body;
 };
 
+$version = static function (): int {
+    $raw = $_SERVER['HTTP_X_RECORD_VERSION'] ?? '';
+    if (!ctype_digit($raw) || (int) $raw < 1 || (int) $raw > 4294967295) {
+        throw new DomainException('Supply the record version in X-Record-Version.', 400);
+    }
+    return (int) $raw;
+};
+
+$confirm = static function ($users, array &$data, bool $own = false) use ($access, $limits, $log): void {
+    $limits->check('confirm', $access->actor['id']);
+    try {
+        $users->confirm($data['current_password'] ?? null, $own && is_string($data['password'] ?? null) ? $data['password'] : null);
+    } catch (DomainException $error) {
+        $log->error('confirmation rejected');
+        throw $error;
+    }
+    unset($data['current_password']);
+};
+
 foreach ($resources as $path => $serviceClass) {
     $service = static fn(): CrudService => $makeService($serviceClass);
-    $app->route('GET|POST ' . $path, function () use ($app, $input, $path, $service): void {
+    $regular = match ($path) {
+        '/api/users' => [],
+        '/api/maintenance-tasks' => ['GET', 'POST', 'PATCH'],
+        default => ['GET'],
+    };
+    $rules = [$access, $access->allow($regular)];
+    $app->route('GET|POST ' . $path, function () use ($app, $input, $path, $service, $confirm): void {
+        $records = $service();
         if ($app->request()->method !== 'POST') {
-            $app->json($service()->getAll());
+            $app->json($records->getAll());
             return;
         }
         $data = $input($app);
-        $records = $service();
-        try {
-            $record = $records->create($data);
-        } catch (InvalidArgumentException $error) {
-            throw new DomainException($error->getMessage(), 422, $error);
+        if ($path === '/api/users') {
+            $confirm($records, $data);
         }
+        $record = $records->create($data);
         $app->response()->header('Location', $path . '/' . $record['id']);
         $app->json($record, 201);
-    });
+    })->addMiddleware($rules);
 
-    $app->route('GET|PATCH|DELETE ' . $path . '/@id', function (string $value) use ($app, $recordId, $input, $service): void {
+    $app->route('GET|PATCH|DELETE ' . $path . '/@id', function (string $value) use (
+        $app, $recordId, $input, $service, $version, $confirm, $path, $access
+    ): void {
         $id = $recordId($value);
         $method = $app->request()->method;
-        $data = $method === 'PATCH' ? $input($app) : null;
         $records = $service();
         if ($method === 'DELETE') {
-            if (!$records->delete($id)) {
+            $expected = $version();
+            if ($path === '/api/users') {
+                $data = $input($app);
+                $confirm($records, $data);
+            }
+            if (!$records->delete($id, $expected)) {
                 throw new DomainException('Record not found.', 404);
             }
             $app->json(['message' => 'Record deleted successfully.'], 200);
             return;
         }
-
-        try {
-            $record = $data === null ? $records->getById($id) : $records->update($id, $data);
-        } catch (InvalidArgumentException $error) {
-            throw new DomainException($error->getMessage(), 422, $error);
+        if ($method === 'PATCH') {
+            $expected = $version();
+            $data = $input($app);
+            if ($path === '/api/users') {
+                if ($id === $access->actor['id']) {
+                    throw new DomainException('Use Account to update your own profile.', 409);
+                }
+                if (array_intersect(array_keys($data), ['role', 'email', 'password'])) {
+                    $confirm($records, $data);
+                }
+            }
+            $record = $records->update($id, $data, $expected);
+        } else {
+            $record = $records->getById($id);
         }
         if ($record === null) {
             throw new DomainException('Record not found.', 404);
         }
         $app->json($record);
-    });
+    })->addMiddleware($rules);
 }
